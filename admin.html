@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14406b">
+<title>施工拍照管理</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#eef2f5;color:#1c2733}
+header{background:#14406b;color:#fff;padding:12px 16px}
+header h1{font-size:20px;margin:0}
+main{max-width:960px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+label{display:block;font-size:15px;margin:10px 0 4px}
+input,select{width:100%;font-size:17px;padding:11px;border:1px solid #b6c4d2;border-radius:8px}
+button{font-size:17px;font-weight:700;padding:12px 20px;border:0;border-radius:10px;background:#14406b;color:#fff;cursor:pointer;margin-top:14px}
+button.secondary{background:#e2e8f0;color:#1c2733}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.filters{grid-template-columns:1fr}}
+.group h2{font-size:18px;margin:18px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.photo{background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.photo img{width:100%;height:150px;object-fit:cover;display:block;background:#dbe4ec}
+.photo .meta{padding:9px 11px;font-size:14px;line-height:1.55}
+.photo a{color:#14406b;font-weight:700}
+.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700}
+.b-ok{background:#dcfce7;color:#166534}.b-warn{background:#fef3c7;color:#92400e}.b-err{background:#fee2e2;color:#991b1b}.b-off{background:#e2e8f0;color:#475569}
+#msg{font-size:16px;margin:10px 0}
+.err{color:#b91c1c;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>📷 施工拍照管理</h1></header>
+<main>
+  <section class="card" id="loginCard">
+    <div>機關管理員登入（與缺失改善管理同一帳號）</div>
+    <label>電子郵件</label>
+    <input id="email" type="email" autocomplete="username">
+    <label>密碼</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button type="button" id="loginBtn">登入</button>
+    <div id="loginMsg" class="err"></div>
+  </section>
+
+  <section class="card" id="filterCard" hidden>
+    <div class="filters">
+      <div><label>廠商</label>
+        <select id="fCategory">
+          <option value="">全部廠商</option>
+          <option>一般維護</option><option>排水改善</option><option>路容改善</option>
+        </select></div>
+      <div><label>拍照日期</label>
+        <input id="fDate" type="date"></div>
+      <div><label>拍攝者姓名／手機</label>
+        <input id="fPhotographer" type="search" placeholder="例：王小明 或 0912"></div>
+    </div>
+    <button type="button" id="loadBtn">查詢</button>
+    <button type="button" class="secondary" id="logoutBtn">登出</button>
+    <div id="msg"></div>
+  </section>
+
+  <div id="list"></div>
+</main>
+<script>
+"use strict";
+const SUPABASE_URL="https://djzubrofvczmzixsyuig.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_6b4JkWDuRLaPiQDy5DvIeg_bC4Ps30h";
+const API_BASE=window.__CAMERA_API_BASE__||(SUPABASE_URL+"/functions/v1/camera-api");
+const $=id=>document.getElementById(id);
+let accessToken=sessionStorage.getItem("cameraAdminToken")||"";
+
+function showLoggedIn(on){
+  $("loginCard").hidden=on;
+  $("filterCard").hidden=!on;
+  if(!on)$("list").innerHTML="";
+}
+async function login(){
+  $("loginMsg").textContent="";
+  const r=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=password",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY},
+    body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.access_token){
+    $("loginMsg").textContent="登入失敗，請確認電子郵件和密碼。";
+    return;
+  }
+  accessToken=d.access_token;
+  sessionStorage.setItem("cameraAdminToken",accessToken);
+  showLoggedIn(true);
+  load();
+}
+async function adminApi(action,extra){
+  const r=await fetch(API_BASE,{method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,
+      "Authorization":"Bearer "+accessToken},
+    body:JSON.stringify(Object.assign({action},extra||{}))});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(d.error||("查詢失敗（"+r.status+"）"));e.status=r.status;throw e;}
+  return d;
+}
+function driveBadge(p){
+  if(p.drive_status==="synced")return '<span class="badge b-ok">已存雲端硬碟</span>';
+  if(p.drive_status==="failed")return '<span class="badge b-err">雲端硬碟同步失敗</span>';
+  if(p.drive_status==="disabled")return '<span class="badge b-off">雲端硬碟未設定</span>';
+  return '<span class="badge b-warn">雲端硬碟待同步</span>';
+}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function load(){
+  $("msg").textContent="查詢中…";
+  try{
+    const d=await adminApi("admin_list",{
+      category:$("fCategory").value||null,
+      date:$("fDate").value||null,
+      q:$("fPhotographer").value.trim()||null});
+    const photos=d.photos||[];
+    $("msg").textContent="共 "+photos.length+" 張";
+    // 依 廠商／日期 分組
+    const groups=new Map();
+    for(const p of photos){
+      const key=p.category+"／"+p.capture_date;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(p);
+    }
+    let html="";
+    for(const [key,items] of groups){
+      html+='<section class="group"><h2>'+esc(key)+'（'+items.length+' 張）</h2><div class="grid">';
+      for(const p of items){
+        const t=new Date(p.captured_at).toLocaleString("zh-TW",{hour12:false});
+        const gps=(p.lat!=null&&p.lng!=null)
+          ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+
+            p.lat+","+p.lng+'">📍 '+Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6)+"</a>"
+          : '<span class="badge b-warn">無座標</span>';
+        html+='<article class="photo">'+
+          (p.thumb_url?'<img loading="lazy" src="'+esc(p.thumb_url)+'" alt="施工照片縮圖">':"")+
+          '<div class="meta">'+esc(t)+"<br>👤 拍攝者："+
+          esc(p.photographer_name||"未填")+
+          (p.photographer_phone?"　"+esc(p.photographer_phone):"")+"<br>"+gps+"<br>"+(p.source==="camera"?'<span class="badge b-off">App相機</span>':'<span class="badge b-ok">相簿原檔</span>')+" "+(p.has_exif?'<span class="badge b-ok">EXIF已驗</span>':'<span class="badge b-warn">無EXIF</span>')+"<br>"+driveBadge(p)+
+          (p.original_url?'<br><a target="_blank" rel="noopener" href="'+esc(p.original_url)+'">看原檔</a>':"")+
+          (p.drive_status!=="synced"
+            ? '<br><button type="button" class="secondary" data-sync="'+esc(p.id)+'">同步到雲端硬碟</button>'
+            : "")+
+          "</div></article>";
+      }
+      html+="</div></section>";
+    }
+    $("list").innerHTML=html||'<div class="card">這個條件下沒有照片。</div>';
+    document.querySelectorAll("[data-sync]").forEach(btn=>{
+      btn.addEventListener("click",async()=>{
+        btn.disabled=true;btn.textContent="同步中…";
+        try{await adminApi("admin_drive_sync",{id:btn.dataset.sync});load();}
+        catch(e){btn.disabled=false;btn.textContent="同步失敗，再試一次";}
+      });
+    });
+  }catch(e){
+    if(e.status===401||e.status===403){
+      accessToken="";sessionStorage.removeItem("cameraAdminToken");
+      showLoggedIn(false);
+      $("loginMsg").textContent="登入已失效或不是管理員帳號，請重新登入。";
+    }else $("msg").innerHTML='<span class="err">'+esc(e.message)+"</span>";
+  }
+}
+$("loginBtn").addEventListener("click",login);
+$("loadBtn").addEventListener("click",load);
+$("logoutBtn").addEventListener("click",()=>{
+  accessToken="";sessionStorage.removeItem("cameraAdminToken");showLoggedIn(false);
+});
+if(accessToken){showLoggedIn(true);load();}
+</script>
+</body>
+</html>

@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>(function(){try{if(/Line\//.test(navigator.userAgent||"")&&!new URLSearchParams(location.search).has("openExternalBrowser")){var u=new URL(location.href);u.searchParams.set("openExternalBrowser","1");location.replace(u.toString());}}catch(e){}})();</script>
+<meta name="theme-color" content="#14406b">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+// 廠商身分 manifest：有廠商 token 時，manifest 改由 camera-api 產生，
+// start_url 帶 ?v=token，安裝的桌面圖示本身就帶身分，點開直接拍照。
+// （沿用缺失改善系統已驗證做法；不用 blob manifest，會破壞可安裝性。）
+window.__applyVendorManifest=function(token){
+ try{
+  if(!token)return;
+  var link=document.querySelector('link[rel="manifest"]');
+  if(link)link.href="https://djzubrofvczmzixsyuig.supabase.co/functions/v1/camera-api?action=manifest&v="+encodeURIComponent(token);
+ }catch(e){}
+};
+(function(){try{
+ var q=new URLSearchParams(location.search);
+ var t=q.get("v")||"";
+ if(!t){try{t=localStorage.getItem("cameraVendorToken")||"";}catch(e){}}
+ if(!t){var m=document.cookie.match(/(?:^|;\s*)cameraVendorToken=([^;]*)/);if(m)t=decodeURIComponent(m[1]);}
+ if(t)window.__applyVendorManifest(t);
+}catch(e){}})();
+// 安卓安裝提示盡早攔截（head 就註冊，避免主程式載入前事件已觸發而漏接）。
+window.__installPrompt=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__installPrompt=e;});
+window.addEventListener("appinstalled",function(){window.__installPrompt=null;});
+</script>
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="施工拍照">
+<title>施工拍照</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#0b1520;color:#fff;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{background:#14406b;padding:10px 14px calc(8px);display:flex;align-items:center;gap:10px;flex:0 0 auto}
+header h1{font-size:20px;margin:0}
+#vendorLabel{font-size:15px;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 12px}
+#pendingBadge{margin-left:auto;font-size:15px;font-weight:700;background:#f59e0b;color:#1c2733;border-radius:999px;padding:4px 12px;display:none}
+#gpsBar{flex:0 0 auto;background:#10283f;padding:8px 14px;font-size:16px;line-height:1.35}
+#gpsBar .warn{color:#fbbf24;font-weight:700}
+#installBar{flex:0 0 auto;background:#fff7e0;color:#1c2733;padding:10px 14px;font-size:16px;display:none}
+#installBar button{font-size:17px;font-weight:700;padding:10px 18px;border:0;border-radius:10px;background:#14406b;color:#fff;margin-top:6px}
+#installBar .dismiss{background:transparent;color:#555;font-weight:400;padding:10px 8px}
+#stage{flex:1 1 auto;position:relative;background:#000;min-height:0}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
+#stageMsg[hidden]{display:none}
+#stageMsg .big{font-size:24px;font-weight:700}
+#stageMsg button{font-size:19px;font-weight:700;padding:14px 28px;border:0;border-radius:12px;background:#f59e0b;color:#1c2733}
+footer{flex:0 0 auto;background:#0b1520;padding:10px 14px calc(14px + env(safe-area-inset-bottom));text-align:center}
+#result{font-size:18px;min-height:26px;margin-bottom:8px;font-weight:700}
+#result.ok{color:#4ade80}#result.wait{color:#fbbf24}#result.err{color:#f87171}
+#shutter{width:104px;height:104px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer}
+#shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
+#shutter:active:not(:disabled){transform:scale(.96)}
+.hint{font-size:14px;color:#cbd5e1;margin-top:8px}
+#androidStage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px;text-align:center;background:#10283f}
+#androidStage[hidden]{display:none}
+#androidStage .big{font-size:28px;font-weight:800;line-height:1.5}
+#androidStage .sub{font-size:18px;line-height:1.7;color:#dbeafe}
+#saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 12px;padding:18px 20px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:22px;font-weight:800;cursor:pointer}
+#saveAllBtn.show{display:block}
+#saveAllBtn:disabled{opacity:.55}
+#identityForm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;background:rgba(11,21,32,.97);z-index:5;text-align:center}
+#identityForm[hidden]{display:none}
+#identityForm .big{font-size:28px;font-weight:800;line-height:1.5}
+#identityForm .sub{font-size:17px;line-height:1.6;color:#dbeafe}
+#identityForm label{font-size:19px;font-weight:700;text-align:left;width:100%;max-width:420px}
+#identityForm input{width:100%;max-width:420px;font-size:24px;padding:16px;border:0;border-radius:12px;text-align:center}
+#identityError{color:#f87171;font-size:18px;font-weight:700;min-height:24px}
+#identityConfirm{width:100%;max-width:420px;padding:18px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:24px;font-weight:800;cursor:pointer}
+#identityCancel{background:transparent;border:0;color:#cbd5e1;font-size:16px;padding:8px;cursor:pointer}
+#editIdentityBtn{background:transparent;border:0;color:#94a3b8;font-size:13px;padding:4px 8px;cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 施工拍照</h1>
+  <span id="vendorLabel">廠商確認中…</span>
+  <span id="pendingBadge"></span>
+</header>
+<div id="gpsBar">📍 定位中…請稍等</div>
+<div id="installBar">
+  <div id="installText"></div>
+  <button type="button" id="installBtn">安裝到桌面</button>
+  <button type="button" class="dismiss" id="installDismiss">不用了</button>
+</div>
+<div id="stage">
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="androidStage" hidden>
+    <div class="big">按下面「拍照」<br>直接開啟手機相機</div>
+    <div class="sub">拍完自動回傳雲端，<br>原檔自動留在手機相簿，照常 LINE 回辦公室。<br>要拍下一張，再按一次「拍照」。</div>
+  </div>
+  <input type="file" id="photoPicker" accept="image/*" capture="environment" hidden>
+  <div id="stageMsg">
+    <div class="big" id="stageTitle">相機開啟中…</div>
+    <div id="stageText">第一次使用請按「允許」，讓相機和定位可以使用。<br>之後點桌面圖示就能直接拍照，不用再設定。</div>
+    <button type="button" id="stageBtn" hidden>重新開啟相機</button>
+  </div>
+  <div id="identityForm" hidden>
+    <div class="big">第一次使用<br>請填姓名和手機</div>
+    <div class="sub">只填這一次，之後點圖示直接拍照。<br>讓機關知道照片是誰拍的。</div>
+    <label for="identityName">姓名</label>
+    <input id="identityName" type="text" autocomplete="name" maxlength="30" placeholder="例：王小明">
+    <label for="identityPhone">手機號碼</label>
+    <input id="identityPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="09xx-xxx-xxx">
+    <div id="identityError" aria-live="polite"></div>
+    <button type="button" id="identityConfirm">確定，開始拍照</button>
+    <button type="button" id="identityCancel" hidden>取消</button>
+  </div>
+</div>
+<footer>
+  <div id="result" aria-live="polite"></div>
+  <button type="button" id="saveAllBtn">存全部到相簿</button>
+  <button type="button" id="shutter" disabled>拍照</button>
+  <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
+  <button type="button" id="editIdentityBtn" hidden>修改姓名／手機</button>
+</footer>
+<script>
+"use strict";
+const SUPABASE_URL="https://djzubrofvczmzixsyuig.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_6b4JkWDuRLaPiQDy5DvIeg_bC4Ps30h";
+const API_BASE=window.__CAMERA_API_BASE__||(SUPABASE_URL+"/functions/v1/camera-api");
+const $=id=>document.getElementById(id);
+const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
+  installBar:$("installBar"),installText:$("installText"),installBtn:$("installBtn"),
+  installDismiss:$("installDismiss"),video:$("cam"),stageMsg:$("stageMsg"),
+  stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
+  result:$("result"),shutter:$("shutter"),androidStage:$("androidStage"),
+  picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
+  identityForm:$("identityForm"),identityName:$("identityName"),
+  identityPhone:$("identityPhone"),identityError:$("identityError"),
+  identityConfirm:$("identityConfirm"),identityCancel:$("identityCancel"),
+  editIdentityBtn:$("editIdentityBtn")};
+
+// ===== 廠商身分（連結 token；桌面圖示 start_url 帶 token）=====
+function getCookieToken(){const m=document.cookie.match(/(?:^|;\s*)cameraVendorToken=([^;]*)/);return m?decodeURIComponent(m[1]):"";}
+function rememberToken(t){
+  try{localStorage.setItem("cameraVendorToken",t);}catch(e){}
+  try{document.cookie="cameraVendorToken="+encodeURIComponent(t)+"; max-age="+(365*24*3600)+"; path=/; SameSite=Lax";}catch(e){}
+}
+function clearToken(){
+  try{localStorage.removeItem("cameraVendorToken");}catch(e){}
+  try{document.cookie="cameraVendorToken=; max-age=0; path=/; SameSite=Lax";}catch(e){}
+}
+const urlParams=new URLSearchParams(location.search);
+let vendorToken=urlParams.get("v")||"";
+if(vendorToken)rememberToken(vendorToken);
+else{
+  try{vendorToken=localStorage.getItem("cameraVendorToken")||getCookieToken()||"";}catch(e){vendorToken=getCookieToken();}
+  if(vendorToken)rememberToken(vendorToken);
+}
+if(vendorToken&&window.__applyVendorManifest)window.__applyVendorManifest(vendorToken);
+
+// ===== 拍攝者身分（第一次填姓名＋手機一次，之後自動帶入每張照片）=====
+// 保存方式與廠商身分相同（localStorage＋cookie），滑掉重開、點桌面圖示都在。
+// 注意：iPhone Safari 與主畫面圖示儲存空間分開，若在 Safari 填過、
+// 點圖示後表單再出現一次是正常的，在圖示裡再填一次即可（領班協助）。
+// 手機號碼是個人資料：只送後端索引供機關管理頁顯示，不寫 console、
+// 不顯示在工班畫面（本人填寫/修改時除外）。
+function validateIdentity(nameRaw,phoneRaw){
+  const name=String(nameRaw||"").replace(/[\u0000-\u001f\u007f]/g,"").trim();
+  const phone=String(phoneRaw||"").replace(/[\s-]/g,"");
+  if(!name||name.length>30)return{error:"請填姓名"};
+  if(!/^09\d{8}$/.test(phone))return{error:"手機號碼不正確，請填 09 開頭共 10 碼"};
+  return{name,phone};
+}
+function loadIdentity(){
+  let raw="";
+  try{raw=localStorage.getItem("cameraPhotographer")||"";}catch(e){}
+  if(!raw){
+    const m=document.cookie.match(/(?:^|;\s*)cameraPhotographer=([^;]*)/);
+    if(m)raw=decodeURIComponent(m[1]);
+  }
+  if(!raw)return null;
+  try{
+    const o=JSON.parse(raw);
+    const v=validateIdentity(o.name,o.phone);
+    return v.error?null:v;
+  }catch(e){return null;}
+}
+function saveIdentity(id){
+  const raw=JSON.stringify(id);
+  try{localStorage.setItem("cameraPhotographer",raw);}catch(e){}
+  try{document.cookie="cameraPhotographer="+encodeURIComponent(raw)+
+    "; max-age="+(365*24*3600)+"; path=/; SameSite=Lax";}catch(e){}
+}
+let photographer=loadIdentity();
+let identityEditing=false;
+function showIdentityForm(editing){
+  identityEditing=!!editing;
+  els.identityName.value=photographer?photographer.name:"";
+  els.identityPhone.value=photographer?photographer.phone:"";
+  els.identityError.textContent="";
+  els.identityCancel.hidden=!editing;
+  els.identityForm.hidden=false;
+  els.shutter.disabled=true;
+}
+function hideIdentityForm(){els.identityForm.hidden=true;}
+els.identityConfirm.addEventListener("click",()=>{
+  const v=validateIdentity(els.identityName.value,els.identityPhone.value);
+  if(v.error){els.identityError.textContent="⚠️ "+v.error;return;}
+  photographer=v;saveIdentity(v);
+  hideIdentityForm();
+  els.editIdentityBtn.hidden=false;
+  setResult("✅ 已記住，之後不用再填","ok");
+  startPlatform(); // 填完才開相機；修改身分時相機已開，startPlatform 會直接恢復快門
+  flushQueue(true); // 補傳先前佇列（帶剛填的身分）
+});
+els.identityCancel.addEventListener("click",()=>{
+  hideIdentityForm();
+  if(photographer&&!tokenInvalid)els.shutter.disabled=!IS_IOS?false:!cameraReady;
+});
+els.editIdentityBtn.addEventListener("click",()=>showIdentityForm(true));
+
+// 鎖定流程（Max 2026-12-27 定案），依平台自動分流，工班不用選：
+// 安卓：大按鈕開原生相機（input capture），原檔自動進手機相簿，
+//       回到頁面自動上傳原檔（含 EXIF），工班只負責拍。
+// 蘋果：頁面內相機連拍，每張自動上傳；拍完按一次「存全部到相簿」，
+//       一次把本批照片存進相簿，再 LINE 回辦公室。
+//       待存照片存 IndexedDB，誤關重開仍在，分享完成才清除。
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const PLATFORM=IS_IOS?"ios":"android";
+let tokenInvalid=false;
+function showStage(title,text,btnLabel){
+  els.stageTitle.textContent=title;
+  els.stageText.innerHTML=text;
+  if(btnLabel){els.stageBtn.textContent=btnLabel;els.stageBtn.hidden=false;}
+  else els.stageBtn.hidden=true;
+  els.stageMsg.hidden=false;
+}
+function hideStage(){els.stageMsg.hidden=true;}
+function setResult(text,cls){els.result.textContent=text;els.result.className=cls||"";}
+
+// ===== API =====
+async function api(action,extra){
+  const r=await fetch(API_BASE,{method:"POST",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,
+      "Authorization":"Bearer "+SUPABASE_ANON_KEY},
+    body:JSON.stringify(Object.assign({action,token:vendorToken},extra||{}))});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(data.error||("連線失敗（"+r.status+"）"));
+    e.status=r.status;e.duplicate=!!data.duplicate;throw e;}
+  return data;
+}
+async function verifyVendor(){
+  if(!vendorToken){
+    tokenInvalid=true;
+    els.vendor.textContent="連結不正確";
+    showStage("連結不正確","這個拍照連結沒有廠商身分。<br>請用機關給您的廠商專屬連結開啟，<br>或聯絡機關重新提供連結。");
+    els.shutter.disabled=true;
+    return false;
+  }
+  try{
+    const d=await api("whoami");
+    els.vendor.textContent=d.category||"廠商";
+    return true;
+  }catch(e){
+    if(e.status===401){
+      tokenInvalid=true;clearToken();
+      els.vendor.textContent="連結已停用";
+      showStage("連結無效或已停用","這個拍照連結已經不能使用。<br>請聯絡機關重新提供連結。");
+      els.shutter.disabled=true;
+      return false;
+    }
+    // 網路錯誤不清身分：照常拍照排隊，恢復連線後自動上傳驗證。
+    els.vendor.textContent="廠商（離線）";
+    return true;
+  }
+}
+
+// ===== GPS =====
+let lastFix=null; // {lat,lng,accuracy,at}
+function renderGps(){
+  if(lastFix){
+    els.gps.innerHTML="📍 "+lastFix.lat.toFixed(6)+", "+lastFix.lng.toFixed(6)+
+      (lastFix.accuracy!=null?"（誤差約 "+Math.round(lastFix.accuracy)+" 公尺）":"");
+  }else{
+    els.gps.innerHTML='<span class="warn">⚠️ 目前無座標</span>（仍可拍照，照片會標示無座標）';
+  }
+}
+function startGps(){
+  if(!("geolocation" in navigator)){renderGps();return;}
+  navigator.geolocation.watchPosition(
+    pos=>{
+      lastFix={lat:pos.coords.latitude,lng:pos.coords.longitude,
+        accuracy:pos.coords.accuracy,at:Date.now()};
+      renderGps();
+    },
+    ()=>{if(!lastFix)renderGps();},
+    {enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+
+// ===== 蘋果頁面內相機（安卓走原生相機，不用這段）=====
+let cameraReady=false;
+async function startCamera(){
+  if(tokenInvalid)return;
+  showStage("相機開啟中…","第一次使用請按「允許」，讓相機和定位可以使用。<br>之後點桌面圖示就能直接拍照，不用再設定。");
+  els.shutter.disabled=true;cameraReady=false;
+  const tries=[
+    {video:{facingMode:{ideal:"environment"},width:{ideal:4032},height:{ideal:3024}},audio:false},
+    {video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}},audio:false},
+    {video:{facingMode:"environment"},audio:false},
+    {video:true,audio:false}
+  ];
+  let stream=null,lastErr=null;
+  for(const c of tries){
+    try{stream=await navigator.mediaDevices.getUserMedia(c);break;}
+    catch(e){lastErr=e;
+      if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))break;}
+  }
+  if(!stream){
+    const denied=lastErr&&(lastErr.name==="NotAllowedError"||lastErr.name==="SecurityError");
+    showStage(denied?"相機被拒絕":"相機打不開",
+      denied?"請到手機設定允許這個網站使用相機，<br>或重新整理頁面後按「允許」。<br>不開相機就沒辦法拍照上傳。"
+            :"找不到可用的相機，請確認手機相機正常，<br>再按下面按鈕重試。",
+      "重新開啟相機");
+    return;
+  }
+  els.video.srcObject=stream;
+  try{await els.video.play();}catch(e){}
+  cameraReady=true;
+  els.shutter.disabled=false;
+  hideStage();
+}
+els.stageBtn.addEventListener("click",()=>startCamera());
+
+// ===== IndexedDB 待上傳佇列 =====
+const DB_NAME="construction-camera",STORE="queue",ALBUM_STORE="albumPending";
+function openDb(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,2);
+    req.onupgradeneeded=()=>{
+      const db=req.result;
+      if(!db.objectStoreNames.contains(STORE))db.createObjectStore(STORE,{keyPath:"id"});
+      if(!db.objectStoreNames.contains(ALBUM_STORE))db.createObjectStore(ALBUM_STORE,{keyPath:"id"});
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function idb(mode,fn,storeName){
+  const db=await openDb();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName||STORE,mode);
+    const store=tx.objectStore(storeName||STORE);
+    const out=fn(store);
+    tx.oncomplete=()=>resolve(out&&out._value);
+    tx.onerror=()=>reject(tx.error);
+    if(out&&out.addEventListener)out.addEventListener("success",()=>{out._value=out.result;});
+  });
+}
+const queueAdd=rec=>idb("readwrite",s=>s.put(rec));
+const queueDel=id=>idb("readwrite",s=>s.delete(id));
+const queueAll=()=>idb("readonly",s=>s.getAll()).then(v=>v||[]);
+const albumAdd=rec=>idb("readwrite",s=>s.put(rec),ALBUM_STORE);
+const albumDel=id=>idb("readwrite",s=>s.delete(id),ALBUM_STORE);
+const albumAll=()=>idb("readonly",s=>s.getAll(),ALBUM_STORE).then(v=>v||[]);
+async function refreshPending(){
+  try{
+    const all=await queueAll();
+    if(all.length){els.pending.style.display="";els.pending.textContent="待上傳 "+all.length+" 張";}
+    else els.pending.style.display="none";
+    return all.length;
+  }catch(e){return 0;}
+}
+
+async function refreshSavePending(){
+  if(!IS_IOS)return 0;
+  try{
+    const all=await albumAll();
+    if(all.length){
+      els.saveAllBtn.textContent="存全部到相簿（"+all.length+" 張）";
+      els.saveAllBtn.classList.add("show");
+    }else{
+      els.saveAllBtn.classList.remove("show");
+    }
+    return all.length;
+  }catch(e){return 0;}
+}
+let savingAlbum=false;
+async function saveAllToAlbum(){
+  if(savingAlbum)return;
+  const all=(await albumAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
+  if(!all.length){await refreshSavePending();return;}
+  const files=all.map((r,i)=>new File([r.blob],
+    "施工照片_"+String(r.capturedAt||"").replace(/[^0-9]/g,"").slice(0,14)+"_"+(i+1)+".jpg",
+    {type:"image/jpeg"}));
+  if(!(navigator.canShare&&navigator.canShare({files}))){
+    setResult("⚠️ 這支手機不支援一次存相簿，請聯絡機關","wait");
+    return;
+  }
+  savingAlbum=true;els.saveAllBtn.disabled=true;
+  try{
+    await navigator.share({files}); // 分享選單按「儲存影像」一次存全部
+    for(const r of all)await albumDel(r.id); // 分享完成才清除待存
+    setResult("✅ 已存到相簿，可 LINE 回辦公室","ok");
+  }catch(e){
+    // 取消分享：照片保留，待存張數不變，可再按一次。
+    if(e&&e.name==="AbortError")setResult("⏳ 還沒存到相簿（"+all.length+" 張），拍完再按上面按鈕","wait");
+    else setResult("❌ 存相簿失敗，照片還在，請再按一次","err");
+  }finally{
+    savingAlbum=false;els.saveAllBtn.disabled=false;
+    await refreshSavePending();
+  }
+}
+els.saveAllBtn.addEventListener("click",saveAllToAlbum);
+
+// ===== 上傳 =====
+let flushing=false;
+async function uploadRecord(rec){
+  // 1) 向後端換 signed upload URL（後端先驗 token＋重複 hash）
+  const up=await api("upload_url",{hash:rec.hash,captured_at:rec.capturedAt,ext:rec.ext||"jpg"});
+  // 2) 原檔直傳私人 bucket
+  const put=await fetch(up.signed_url,{method:"PUT",
+    headers:{"Content-Type":rec.blob.type||"image/jpeg","x-upsert":"false"},body:rec.blob});
+  if(!put.ok&&put.status!==409){ // 409=檔案已存在（上次傳到一半），繼續 submit
+    const e=new Error("照片上傳失敗（"+put.status+"）");e.status=put.status;throw e;
+  }
+  // 3) 登記索引（座標、時間、縮圖）；後端在此觸發 Google Drive 同步
+  await api("submit",{hash:rec.hash,path:up.path,captured_at:rec.capturedAt,
+    lat:rec.lat,lng:rec.lng,accuracy_m:rec.accuracy,
+    width:rec.width,height:rec.height,size_bytes:rec.blob.size,
+    thumb_base64:rec.thumbBase64||null,ext:rec.ext||"jpg",
+    source:rec.source||(IS_IOS?"camera":"album"),has_exif:!!rec.hasExif,
+    photographer_name:rec.photographerName||(photographer?photographer.name:null),
+    photographer_phone:rec.photographerPhone||(photographer?photographer.phone:null)});
+}
+async function flushQueue(force){
+  if(flushing||tokenInvalid||!vendorToken)return;
+  flushing=true;
+  try{
+    let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
+    for(const rec of all){
+      if(!force&&rec.nextRetry&&Date.now()<rec.nextRetry)continue;
+      try{
+        await uploadRecord(rec);
+        await queueDel(rec.id);
+        setResult("✅ 已上傳 "+timeStr(new Date()),"ok");
+      }catch(e){
+        if(e.duplicate||e.status===409){
+          await queueDel(rec.id);
+          setResult("⚠️ 這張照片已上傳過，不重複上傳","wait");
+          continue;
+        }
+        if(e.status===401){
+          tokenInvalid=true;clearToken();
+          els.vendor.textContent="連結已停用";
+          showStage("連結無效或已停用","這個拍照連結已經不能使用。<br>已拍的照片還存在手機裡，<br>請聯絡機關重新提供連結。");
+          els.shutter.disabled=true;
+          break;
+        }
+        rec.attempts=(rec.attempts||0)+1;
+        rec.nextRetry=Date.now()+Math.min(60000,5000*Math.pow(2,rec.attempts-1));
+        await queueAdd(rec);
+        setResult("⏳ 待上傳（沒訊號會自動補傳）","wait");
+        break; // 離線就停，下一輪再試
+      }
+    }
+  }finally{
+    flushing=false;
+    await refreshPending();
+  }
+}
+function timeStr(d){
+  const p=n=>String(n).padStart(2,"0");
+  return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+}
+
+// ===== 拍照（雙平台共用佇列與上傳）=====
+async function sha256Hex(blob){
+  const buf=await blob.arrayBuffer();
+  const dig=await crypto.subtle.digest("SHA-256",buf);
+  return [...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function enqueuePhoto(o){
+  const rec={
+    id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random()),
+    blob:o.blob,thumbBase64:o.thumbBase64||null,hash:await sha256Hex(o.blob),
+    capturedAt:o.capturedAt,lat:o.lat,lng:o.lng,accuracy:o.accuracy||null,
+    width:o.width||null,height:o.height||null,
+    ext:o.ext||"jpg",source:o.source,hasExif:!!o.hasExif,
+    photographerName:photographer?photographer.name:null,
+    photographerPhone:photographer?photographer.phone:null,
+    attempts:0,nextRetry:0
+  };
+  await queueAdd(rec);
+  await refreshPending();
+  return rec;
+}
+function extOf(file){
+  const t=(file.type||"").toLowerCase();
+  if(t.includes("heic")||t.includes("heif"))return "heic";
+  if(t.includes("png"))return "png";
+  const m=String(file.name||"").toLowerCase().match(/\.(heic|heif|png|jpe?g)$/);
+  if(m)return m[1].startsWith("hei")?"heic":(m[1]==="png"?"png":"jpg");
+  return "jpg";
+}
+// --- 最小 EXIF 解析（JPEG）：拍攝時間＋GPS 座標；解析不到回 null 欄位 ---
+function parseExif(buf){
+  const out={capturedAt:null,lat:null,lng:null};
+  try{
+    const v=new DataView(buf);
+    if(v.getUint16(0)!==0xFFD8)return out;
+    let off=2;
+    while(off+4<=v.byteLength){
+      const marker=v.getUint16(off);
+      if((marker&0xFF00)!==0xFF00)break;
+      const len=v.getUint16(off+2);
+      if(marker===0xFFE1&&off+10<=v.byteLength&&
+         v.getUint32(off+4)===0x45786966){ // "Exif"
+        parseTiff(v,off+10,out);
+        break;
+      }
+      off+=2+len;
+    }
+  }catch(e){}
+  return out;
+}
+function parseTiff(v,base,out){
+  const le=v.getUint16(base)===0x4949;
+  const u16=o=>v.getUint16(base+o,le),u32=o=>v.getUint32(base+o,le);
+  const typeSize={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+  function entries(ifdOff){
+    const map={};
+    if(!ifdOff)return map;
+    const n=u16(ifdOff);
+    for(let i=0;i<n;i++){
+      const e=ifdOff+2+i*12;
+      map[u16(e)]={type:u16(e+2),count:u32(e+4),valOff:e+8};
+    }
+    return map;
+  }
+  function valuePtr(ent){
+    const size=(typeSize[ent.type]||1)*ent.count;
+    return size<=4?ent.valOff:u32(ent.valOff);
+  }
+  function ascii(ent){
+    if(!ent)return null;
+    const p=valuePtr(ent);let s="";
+    for(let i=0;i<ent.count;i++){
+      const c=v.getUint8(base+p+i);
+      if(!c)break;s+=String.fromCharCode(c);
+    }
+    return s.trim()||null;
+  }
+  function rationals(ent){
+    if(!ent)return null;
+    const p=valuePtr(ent),arr=[];
+    for(let i=0;i<ent.count;i++){
+      const num=u32(p+i*8),den=u32(p+i*8+4);
+      arr.push(den?num/den:0);
+    }
+    return arr;
+  }
+  const ifd0=entries(u32(4));
+  const exifIfd=ifd0[0x8769]?entries(u32(valuePtr(ifd0[0x8769]))):{};
+  const gpsIfd=ifd0[0x8825]?entries(u32(valuePtr(ifd0[0x8825]))):{};
+  const dt=ascii(exifIfd[0x9003])||ascii(ifd0[0x0132]);
+  if(dt){
+    const m=dt.match(/^(\d{4}):(\d{2}):(\d{2})[ ](\d{2}):(\d{2}):(\d{2})/);
+    if(m){
+      const d=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]);
+      if(!isNaN(d.getTime()))out.capturedAt=d.toISOString();
+    }
+  }
+  const latR=rationals(gpsIfd[2]),lngR=rationals(gpsIfd[4]);
+  const latRef=ascii(gpsIfd[1]),lngRef=ascii(gpsIfd[3]);
+  if(latR&&lngR&&latR.length>=3&&lngR.length>=3){
+    let lat=latR[0]+latR[1]/60+latR[2]/3600;
+    let lng=lngR[0]+lngR[1]/60+lngR[2]/3600;
+    if(latRef==="S")lat=-lat;
+    if(lngRef==="W")lng=-lng;
+    if(isFinite(lat)&&isFinite(lng)&&(lat||lng)){out.lat=lat;out.lng=lng;}
+  }
+}
+async function makeThumb(blob){
+  try{
+    const bmp=await createImageBitmap(blob);
+    const scale=Math.min(1,320/Math.max(bmp.width,bmp.height));
+    const tc=document.createElement("canvas");
+    tc.width=Math.max(1,Math.round(bmp.width*scale));
+    tc.height=Math.max(1,Math.round(bmp.height*scale));
+    tc.getContext("2d").drawImage(bmp,0,0,tc.width,tc.height);
+    return{thumbBase64:tc.toDataURL("image/jpeg",0.7).split(",")[1]||null,
+           width:bmp.width,height:bmp.height};
+  }catch(e){return{thumbBase64:null,width:null,height:null};}
+}
+// --- 安卓：原生相機拍完回傳，原檔已自動進手機相簿，自動上傳 ---
+// 原生相機原檔保留 EXIF（拍攝時間／GPS）；EXIF 無座標時用當下定位補。
+async function handleAndroidCapture(file){
+  if(!file)return;
+  els.shutter.disabled=true;
+  try{
+    const exif=parseExif(await file.arrayBuffer());
+    const thumb=await makeThumb(file);
+    const fix=(lastFix&&Date.now()-lastFix.at<180000)?lastFix:null;
+    await enqueuePhoto({
+      blob:file,ext:extOf(file),source:"album",
+      capturedAt:exif.capturedAt||new Date(file.lastModified||Date.now()).toISOString(),
+      lat:exif.lat!=null?exif.lat:(fix?fix.lat:null),
+      lng:exif.lng!=null?exif.lng:(fix?fix.lng:null),
+      accuracy:exif.lat!=null?null:(fix?fix.accuracy:null),
+      hasExif:!!(exif.capturedAt||exif.lat!=null),
+      thumbBase64:thumb.thumbBase64,width:thumb.width,height:thumb.height
+    });
+    setResult("⏳ 上傳中…原檔已留在手機相簿","wait");
+    await flushQueue(true);
+  }catch(e){
+    setResult("❌ "+(e.message||"上傳失敗，請再拍一次"),"err");
+  }finally{
+    if(!tokenInvalid)els.shutter.disabled=false;
+  }
+}
+els.picker.addEventListener("change",()=>{
+  const f=els.picker.files&&els.picker.files[0];
+  els.picker.value="";
+  if(f)handleAndroidCapture(f);
+});
+// --- 蘋果：頁面內相機連拍，每張自動上傳＋進待存相簿佇列 ---
+// 誠實說明：網頁拍的 JPEG 本身沒有 EXIF，拍照時間與 GPS 由系統
+// 在拍照當下附上，伺服器另記收到時間。
+let shooting=false;
+async function shoot(){
+  if(tokenInvalid)return;
+  if(!IS_IOS){
+    els.picker.click(); // 開原生相機；拍完回來 change 事件自動上傳
+    return;
+  }
+  if(!cameraReady||shooting)return;
+  shooting=true;els.shutter.disabled=true;
+  try{
+    const v=els.video;
+    const w=v.videoWidth||1920,h=v.videoHeight||1440;
+    const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+    canvas.getContext("2d").drawImage(v,0,0,w,h);
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.92));
+    if(!blob)throw new Error("拍照失敗，請再拍一次");
+    const scale=Math.min(1,320/Math.max(w,h));
+    const tc=document.createElement("canvas");
+    tc.width=Math.max(1,Math.round(w*scale));tc.height=Math.max(1,Math.round(h*scale));
+    tc.getContext("2d").drawImage(canvas,0,0,tc.width,tc.height);
+    const thumbBase64=tc.toDataURL("image/jpeg",0.7).split(",")[1]||null;
+    const fix=(lastFix&&Date.now()-lastFix.at<120000)?lastFix:null;
+    const capturedAt=new Date().toISOString();
+    const rec=await enqueuePhoto({
+      blob,ext:"jpg",source:"camera",capturedAt,
+      lat:fix?fix.lat:null,lng:fix?fix.lng:null,accuracy:fix?fix.accuracy:null,
+      width:w,height:h,thumbBase64,hasExif:false
+    });
+    // 待存相簿與上傳佇列分開：上傳成功也不清，存進相簿才清。
+    await albumAdd({id:rec.id,blob,capturedAt});
+    await refreshSavePending();
+    setResult("⏳ 上傳中…拍完按「存全部到相簿」","wait");
+    await flushQueue(true);
+  }catch(e){
+    setResult("❌ "+(e.message||"拍照失敗，請再拍一次"),"err");
+  }finally{
+    shooting=false;
+    if(cameraReady&&!tokenInvalid)els.shutter.disabled=false;
+  }
+}
+els.shutter.addEventListener("click",shoot);
+
+// ===== 安裝到桌面（只提示一次）=====
+function isStandalone(){
+  return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+}
+function maybeShowInstall(){
+  if(isStandalone())return;
+  try{if(localStorage.getItem("cameraInstallDismissed"))return;}catch(e){}
+  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  if(window.__installPrompt){
+    els.installText.textContent="把「施工拍照」安裝到桌面，之後點圖示就能直接拍照。";
+    els.installBtn.style.display="";
+    els.installBar.style.display="block";
+  }else if(isIOS){
+    els.installText.innerHTML="把「施工拍照」加到桌面：點下方「分享」按鈕 →「加入主畫面」→「新增」。之後點桌面圖示就能直接拍照。";
+    els.installBtn.style.display="none";
+    els.installBar.style.display="block";
+  }
+}
+els.installBtn.addEventListener("click",async()=>{
+  const p=window.__installPrompt;
+  if(!p)return;
+  p.prompt();
+  try{await p.userChoice;}catch(e){}
+  window.__installPrompt=null;
+  els.installBar.style.display="none";
+});
+els.installDismiss.addEventListener("click",()=>{
+  try{localStorage.setItem("cameraInstallDismissed","1");}catch(e){}
+  els.installBar.style.display="none";
+});
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();window.__installPrompt=e;maybeShowInstall();
+});
+
+let platformStarted=false;
+async function startPlatform(){
+  if(platformStarted){
+    if(!tokenInvalid)els.shutter.disabled=IS_IOS?!cameraReady:false;
+    return;
+  }
+  platformStarted=true;
+  if(IS_IOS){
+    els.footHint.textContent="連續拍，每張自動上傳；拍完按「存全部到相簿」";
+    await startCamera();
+  }else{
+    els.video.style.display="none";
+    els.androidStage.hidden=false;
+    hideStage();
+    els.shutter.disabled=false;
+    els.footHint.textContent="拍完自動上傳，原檔自動留在手機相簿";
+  }
+}
+// ===== 啟動 =====
+window.addEventListener("online",()=>flushQueue(true));
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible")flushQueue(true);
+});
+setInterval(()=>flushQueue(false),30000);
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+(async function init(){
+  renderGps();
+  await refreshPending();
+  await refreshSavePending(); // 蘋果誤關重開：待存張數與按鈕立刻回來
+  const ok=await verifyVendor();
+  if(!ok)return;
+  maybeShowInstall();
+  startGps();
+  if(!photographer){
+    // 第一次使用：先填姓名＋手機一次，填完才開相機。
+    showIdentityForm(false);
+  }else{
+    els.editIdentityBtn.hidden=false;
+    await startPlatform();
+  }
+  flushQueue(true);
+})();
+// 測試掛勾（不影響工班操作）
+window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
+  shoot,handleAndroidCapture,saveAllToAlbum,parseExif,platform:PLATFORM,
+  validateIdentity,get photographer(){return photographer;},
+  get tokenInvalid(){return tokenInvalid;},
+  get cameraReady(){return cameraReady;}};
+</script>
+</body>
+</html>
