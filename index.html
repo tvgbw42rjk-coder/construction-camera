@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 00:54 更新）</title>
+<title>施工拍照（2026/12/27 00:58 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -82,7 +82,7 @@ footer{flex:0 0 auto;background:#0b1520;padding:10px 14px calc(14px + env(safe-a
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 00:54 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 00:58 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -415,7 +415,6 @@ async function saveAllToAlbum(){
 els.saveAllBtn.addEventListener("click",saveAllToAlbum);
 
 // ===== 上傳 =====
-let flushing=false;
 async function uploadRecord(rec){
   // 1) 向後端換 signed upload URL（後端先驗 token＋重複 hash）
   const up=await api("upload_url",{hash:rec.hash,captured_at:rec.capturedAt,ext:rec.ext||"jpg"});
@@ -434,41 +433,59 @@ async function uploadRecord(rec){
     photographer_name:rec.photographerName||(photographer?photographer.name:null),
     photographer_phone:rec.photographerPhone||(photographer?photographer.phone:null)});
 }
-async function flushQueue(force){
-  if(flushing||tokenInvalid||!vendorToken)return;
-  flushing=true;
-  try{
-    let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
-    for(const rec of all){
-      if(!force&&rec.nextRetry&&Date.now()<rec.nextRetry)continue;
-      try{
-        await uploadRecord(rec);
-        await queueDel(rec.id);
-        setResult("✅ 已上傳 "+timeStr(new Date()),"ok");
-      }catch(e){
-        if(e.duplicate||e.status===409){
-          await queueDel(rec.id);
-          setResult("⚠️ 這張照片已上傳過，不重複上傳","wait");
-          continue;
-        }
-        if(e.status===401){
-          tokenInvalid=true;clearToken();
-          els.vendor.textContent="連結已停用";
-          showStage("連結無效或已停用","這個拍照連結已經不能使用。<br>已拍的照片還存在手機裡，<br>請聯絡機關重新提供連結。");
-          els.shutter.disabled=true;
-          break;
-        }
-        rec.attempts=(rec.attempts||0)+1;
-        rec.nextRetry=Date.now()+Math.min(60000,5000*Math.pow(2,rec.attempts-1));
-        await queueAdd(rec);
-        setResult("⏳ 待上傳（沒訊號會自動補傳）","wait");
-        break; // 離線就停，下一輪再試
+let flushPromise=null;
+// 拍完鎖快門：focusId 是剛拍那張，flush 回傳它的結果
+// done=上傳完成 duplicate=重複 queued=已存手機待補傳 invalid=連結停用。
+// 背景補傳不鎖快門；若背景 flush 進行中，排隊等它跑完再跑，
+// 確保剛拍那張真的傳完（或確定離線存手機）才解鎖。
+async function flushQueue(force,focusId){
+  if(tokenInvalid||!vendorToken)return "invalid";
+  if(flushPromise)return flushPromise.then(()=>flushQueue(force,focusId));
+  flushPromise=(async()=>{
+    let outcome=focusId?"queued":null;
+    try{
+      if(navigator.onLine===false){
+        const n=await refreshPending();
+        if(n)setResult("⏳ 已存手機（"+n+" 張待上傳），有訊號自動補傳","wait");
+        return outcome;
       }
+      let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
+      for(const rec of all){
+        if(!force&&rec.nextRetry&&Date.now()<rec.nextRetry)continue;
+        try{
+          await uploadRecord(rec);
+          await queueDel(rec.id);
+          if(rec.id===focusId)outcome="done";
+          setResult("✅ 上傳完成 "+timeStr(new Date()),"ok");
+        }catch(e){
+          if(e.duplicate||e.status===409){
+            await queueDel(rec.id);
+            if(rec.id===focusId)outcome="duplicate";
+            setResult("⚠️ 這張照片已上傳過，不重複上傳","wait");
+            continue;
+          }
+          if(e.status===401){
+            tokenInvalid=true;clearToken();
+            els.vendor.textContent="連結已停用";
+            showStage("連結無效或已停用","這個拍照連結已經不能使用。<br>已拍的照片還存在手機裡，<br>請聯絡機關重新提供連結。");
+            els.shutter.disabled=true;
+            return "invalid";
+          }
+          rec.attempts=(rec.attempts||0)+1;
+          rec.nextRetry=Date.now()+Math.min(60000,5000*Math.pow(2,rec.attempts-1));
+          await queueAdd(rec);
+          const n=(await queueAll()).length;
+          setResult("⏳ 已存手機（"+n+" 張待上傳），有訊號自動補傳","wait");
+          break; // 離線/網路失敗就停，下一輪再試；快門由拍照流程解鎖可繼續拍
+        }
+      }
+      return outcome;
+    }finally{
+      await refreshPending();
     }
-  }finally{
-    flushing=false;
-    await refreshPending();
-  }
+  })();
+  try{return await flushPromise;}
+  finally{flushPromise=null;}
 }
 function timeStr(d){
   const p=n=>String(n).padStart(2,"0");
@@ -603,7 +620,7 @@ async function handleAndroidCapture(file){
     const exif=parseExif(await file.arrayBuffer());
     const thumb=await makeThumb(file);
     const fix=(lastFix&&Date.now()-lastFix.at<180000)?lastFix:null;
-    await enqueuePhoto({
+    const rec=await enqueuePhoto({
       blob:file,ext:extOf(file),source:"album",
       capturedAt:exif.capturedAt||new Date(file.lastModified||Date.now()).toISOString(),
       lat:exif.lat!=null?exif.lat:(fix?fix.lat:null),
@@ -612,8 +629,8 @@ async function handleAndroidCapture(file){
       hasExif:!!(exif.capturedAt||exif.lat!=null),
       thumbBase64:thumb.thumbBase64,width:thumb.width,height:thumb.height
     });
-    setResult("⏳ 上傳中…原檔已留在手機相簿","wait");
-    await flushQueue(true);
+    setResult("⏳ 上傳中…","wait");
+    await flushQueue(true,rec.id);
   }catch(e){
     setResult("❌ "+(e.message||"上傳失敗，請再拍一次"),"err");
   }finally{
@@ -659,8 +676,8 @@ async function shoot(){
     // 待存相簿與上傳佇列分開：上傳成功也不清，存進相簿才清。
     await albumAdd({id:rec.id,blob,capturedAt});
     await refreshSavePending();
-    setResult("⏳ 上傳中…拍完按「存全部到相簿」，選單按「儲存影像」","wait");
-    await flushQueue(true);
+    setResult("⏳ 上傳中…","wait");
+    await flushQueue(true,rec.id);
   }catch(e){
     setResult("❌ "+(e.message||"拍照失敗，請再拍一次"),"err");
   }finally{
