@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 01:15 更新）</title>
+<title>施工拍照（2026/12/27 01:18 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -108,7 +108,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:15 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:18 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -325,36 +325,212 @@ function startGps(){
 }
 
 // ===== 蘋果頁面內相機（安卓走原生相機，不用這段）=====
+// iOS 在分享選單、切到背景或拍照後可能暫停 video 或結束 track，
+// 預覽因此黑屏但快門仍可用。保留 stream/track 參照，在回到前景、
+// 分享結束、每張上傳完成後檢查並恢復；track ended 或 mute 超過
+// 1 秒就以相同橫式約束重新開啟相機，避免拍到黑畫面。
 let cameraReady=false;
+let cameraStream=null;
+let cameraTracks=[];
+let cameraGeneration=0;
+let cameraRestartPromise=null;
+let cameraRestartTimer=null;
+let cameraMuteTimer=null;
+let cameraMutedSince=0;
+let cameraStartedOnce=false;
+const CAMERA_TRIES=[
+  {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:4032},height:{ideal:3024}},audio:false},
+  {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:1920},height:{ideal:1440}},audio:false},
+  {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3}},audio:false},
+  {video:true,audio:false}
+];
+function cameraTrackList(stream){
+  if(!stream)return[];
+  try{
+    if(stream.getVideoTracks)return stream.getVideoTracks()||[];
+    if(stream.getTracks)return stream.getTracks()||[];
+  }catch(e){}
+  return[];
+}
+function stopCameraStream(stream){
+  cameraTrackList(stream).forEach(track=>{
+    try{if(track.stop)track.stop();}catch(e){}
+  });
+}
+function attachCameraStream(stream){
+  const oldStream=cameraStream;
+  const generation=++cameraGeneration;
+  cameraStream=stream;
+  cameraTracks=cameraTrackList(stream);
+  cameraMutedSince=0;
+  if(cameraMuteTimer){clearTimeout(cameraMuteTimer);cameraMuteTimer=null;}
+  cameraTracks.forEach(track=>{
+    if(!track||!track.addEventListener)return;
+    track.addEventListener("ended",()=>{
+      if(generation!==cameraGeneration)return;
+      scheduleCameraRestart("track-ended",150);
+    });
+    track.addEventListener("mute",()=>{
+      if(generation!==cameraGeneration)return;
+      if(!cameraMutedSince)cameraMutedSince=Date.now();
+      if(cameraMuteTimer)clearTimeout(cameraMuteTimer);
+      cameraMuteTimer=setTimeout(()=>{
+        cameraMuteTimer=null;
+        if(generation!==cameraGeneration)return;
+        if(track.muted&&Date.now()-cameraMutedSince>=1000){
+          scheduleCameraRestart("track-muted",0);
+        }
+      },1100);
+    });
+    track.addEventListener("unmute",()=>{
+      if(generation!==cameraGeneration)return;
+      cameraMutedSince=0;
+      if(cameraMuteTimer){clearTimeout(cameraMuteTimer);cameraMuteTimer=null;}
+      ensureCameraAlive("track-unmute");
+    });
+  });
+  els.video.srcObject=stream;
+  if(oldStream&&oldStream!==stream)stopCameraStream(oldStream);
+}
+async function acquireCameraStream(){
+  let lastErr=null;
+  for(const c of CAMERA_TRIES){
+    try{return await navigator.mediaDevices.getUserMedia(c);}
+    catch(e){
+      lastErr=e;
+      if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))break;
+    }
+  }
+  const err=lastErr||new Error("camera unavailable");
+  err.cameraAcquireFailed=true;
+  throw err;
+}
+async function playCameraVideo(){
+  if(!els.video.paused)return true;
+  try{
+    const p=els.video.play();
+    if(p&&p.catch)await p;
+  }catch(e){return false;}
+  return !els.video.paused;
+}
+function cameraFrameReady(){
+  return els.video.readyState>=2&&els.video.videoWidth>0&&els.video.videoHeight>0;
+}
+function cameraTracksHealthy(){
+  return !!cameraStream&&cameraTracks.length>0&&
+    cameraTracks.every(track=>track&&track.readyState!=="ended");
+}
+async function restartCamera(reason){
+  if(!IS_IOS||tokenInvalid||!photographer)return false;
+  if(cameraRestartPromise)return cameraRestartPromise;
+  cameraRestartPromise=(async()=>{
+    cameraReady=false;
+    els.shutter.disabled=true;
+    showStage("相機重新啟動中…","預覽畫面中斷，正在重新開啟相機。<br>請稍等一下，不要離開這個畫面。");
+    const delays=[0,500,1500,3000];
+    let lastErr=null;
+    for(let attempt=0;attempt<delays.length;attempt++){
+      if(delays[attempt])await new Promise(r=>setTimeout(r,delays[attempt]));
+      try{
+        const stream=await acquireCameraStream();
+        attachCameraStream(stream);
+        await playCameraVideo();
+        cameraStartedOnce=true;
+        cameraReady=true;
+        hideStage();
+        if(!shooting&&els.identityForm.hidden&&!tokenInvalid){
+          els.shutter.disabled=false;
+        }
+        return true;
+      }catch(e){
+        lastErr=e;
+        if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))break;
+      }
+    }
+    cameraReady=false;
+    els.shutter.disabled=true;
+    const denied=lastErr&&(lastErr.name==="NotAllowedError"||lastErr.name==="SecurityError");
+    showStage(denied?"相機被拒絕":"相機打不開",
+      denied?"請到手機設定允許這個網站使用相機，<br>或重新整理頁面後按「允許」。<br>不開相機就沒辦法拍照上傳。"
+            :"相機預覽中斷且重新啟動失敗，<br>請按下面按鈕再試一次。",
+      "重新開啟相機");
+    return false;
+  })();
+  try{return await cameraRestartPromise;}
+  finally{cameraRestartPromise=null;}
+}
+function scheduleCameraRestart(reason,delay){
+  if(!IS_IOS||tokenInvalid||!photographer||cameraRestartPromise)return;
+  if(cameraRestartTimer)clearTimeout(cameraRestartTimer);
+  cameraRestartTimer=setTimeout(()=>{
+    cameraRestartTimer=null;
+    restartCamera(reason);
+  },delay||0);
+}
+async function ensureCameraAlive(reason){
+  if(!IS_IOS||tokenInvalid||!photographer||!cameraStartedOnce)return false;
+  if(cameraRestartPromise)return cameraRestartPromise;
+  if(!cameraTracksHealthy()||!els.video.srcObject){
+    return restartCamera(reason||"missing-stream");
+  }
+  const muted=cameraTracks.some(track=>track&&track.muted);
+  if(muted){
+    cameraReady=false;els.shutter.disabled=true;
+    if(!cameraMutedSince)cameraMutedSince=Date.now();
+    if(Date.now()-cameraMutedSince>=1000){
+      return restartCamera(reason||"track-muted");
+    }
+    if(!cameraMuteTimer){
+      const generation=cameraGeneration;
+      cameraMuteTimer=setTimeout(()=>{
+        cameraMuteTimer=null;
+        if(generation===cameraGeneration)ensureCameraAlive("mute-timeout");
+      },1100);
+    }
+    return false;
+  }
+  cameraMutedSince=0;
+  if(els.video.paused){
+    const played=await playCameraVideo();
+    if(!played)return restartCamera(reason||"play-failed");
+  }
+  if(!cameraFrameReady()){
+    // 回到前景後給串流一點時間出第一幀；仍無畫面就重啟，不讓快門拍黑屏。
+    await new Promise(r=>setTimeout(r,350));
+    if(els.video.paused)await playCameraVideo();
+    if(!cameraFrameReady()||!cameraTracksHealthy()){
+      return restartCamera(reason||"no-frame");
+    }
+  }
+  cameraReady=true;
+  if(!shooting&&els.identityForm.hidden&&!tokenInvalid)els.shutter.disabled=false;
+  return true;
+}
 async function startCamera(){
   if(tokenInvalid)return;
+  if(cameraStream&&cameraStartedOnce){
+    await ensureCameraAlive("start-again");
+    return;
+  }
   showStage("相機開啟中…","第一次使用請按「允許」，讓相機和定位可以使用。<br>之後點桌面圖示就能直接拍照，不用再設定。");
   els.shutter.disabled=true;cameraReady=false;
   // 成果要橫式：向瀏覽器要求橫式畫面（4:3、寬>高）。
   // 直拿時預覽仍顯示橫式框；瀏覽器若不理約束給直式串流，
   // 拍照仍完整擷取整個畫面，不裁切、不假裝橫式（真機實測為準）。
-  const tries=[
-    {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:4032},height:{ideal:3024}},audio:false},
-    {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:1920},height:{ideal:1440}},audio:false},
-    {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3}},audio:false},
-    {video:true,audio:false}
-  ];
-  let stream=null,lastErr=null;
-  for(const c of tries){
-    try{stream=await navigator.mediaDevices.getUserMedia(c);break;}
-    catch(e){lastErr=e;
-      if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"))break;}
-  }
-  if(!stream){
-    const denied=lastErr&&(lastErr.name==="NotAllowedError"||lastErr.name==="SecurityError");
+  let stream=null;
+  try{
+    stream=await acquireCameraStream();
+  }catch(e){
+    const denied=e&&(e.name==="NotAllowedError"||e.name==="SecurityError");
     showStage(denied?"相機被拒絕":"相機打不開",
       denied?"請到手機設定允許這個網站使用相機，<br>或重新整理頁面後按「允許」。<br>不開相機就沒辦法拍照上傳。"
             :"找不到可用的相機，請確認手機相機正常，<br>再按下面按鈕重試。",
       "重新開啟相機");
     return;
   }
-  els.video.srcObject=stream;
-  try{await els.video.play();}catch(e){}
+  attachCameraStream(stream);
+  await playCameraVideo();
+  cameraStartedOnce=true;
   cameraReady=true;
   els.shutter.disabled=false;
   hideStage();
@@ -438,6 +614,7 @@ async function saveAllToAlbum(){
   }finally{
     savingAlbum=false;els.saveAllBtn.disabled=false;
     await refreshSavePending();
+    await ensureCameraAlive("after-save-share");
   }
 }
 els.saveAllBtn.addEventListener("click",saveAllToAlbum);
@@ -756,12 +933,28 @@ async function shoot(){
     els.picker.click(); // 開原生相機；拍完回來 change 事件自動上傳
     return;
   }
-  if(!cameraReady||shooting)return;
+  if(shooting)return;
+  const v=els.video;
+  if(!cameraReady||v.readyState<2||!v.videoWidth||!v.videoHeight||!cameraTracksHealthy()){
+    // 預覽黑屏／無畫面時絕不擷取黑幀：先重啟相機，請工班再按一次。
+    cameraReady=false;els.shutter.disabled=true;
+    setResult("⚠️ 相機畫面中斷，重新啟動中…","wait");
+    await restartCamera("capture-no-frame");
+    return;
+  }
+  if(v.paused){
+    const played=await playCameraVideo();
+    if(!played||v.paused||v.readyState<2||!v.videoWidth){
+      cameraReady=false;els.shutter.disabled=true;
+      setResult("⚠️ 相機畫面中斷，重新啟動中…","wait");
+      await restartCamera("capture-paused");
+      return;
+    }
+  }
   shooting=true;els.shutter.disabled=true;
   try{
-    const v=els.video;
     // 完整擷取整個串流畫面：不裁切、不旋轉、不截圖。
-    const w=v.videoWidth||1920,h=v.videoHeight||1440;
+    const w=v.videoWidth,h=v.videoHeight;
     const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
     canvas.getContext("2d").drawImage(v,0,0,w,h);
     const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.92));
@@ -787,6 +980,8 @@ async function shoot(){
     setResult("❌ "+(e.message||"拍照失敗，請再拍一次"),"err");
   }finally{
     shooting=false;
+    // 每張拍完／上傳完成後檢查預覽，iOS 若暫停或結束 track 立刻恢復。
+    await ensureCameraAlive("after-capture-upload");
     if(cameraReady&&!tokenInvalid)els.shutter.disabled=false;
   }
 }
@@ -818,6 +1013,7 @@ els.installBtn.addEventListener("click",async()=>{
     els.installHint.textContent="在選單裡按「加入主畫面」→「新增」";
     els.installHint.hidden=false;
     try{await navigator.share({title:"施工拍照",url:location.href});}catch(e){}
+    await ensureCameraAlive("after-install-share");
     return;
   }
   els.installHint.textContent=IS_IOS
@@ -853,7 +1049,17 @@ async function startPlatform(){
 // ===== 啟動 =====
 window.addEventListener("online",()=>flushQueue(true));
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible")flushQueue(true);
+  if(document.visibilityState==="visible"){
+    ensureCameraAlive("visibility-visible");
+    flushQueue(true);
+  }
+});
+window.addEventListener("pageshow",()=>{
+  ensureCameraAlive("pageshow");
+  flushQueue(true);
+});
+window.addEventListener("focus",()=>{
+  ensureCameraAlive("focus");
 });
 setInterval(()=>flushQueue(false),30000);
 if("serviceWorker" in navigator){
@@ -879,6 +1085,7 @@ if("serviceWorker" in navigator){
 // 測試掛勾（不影響工班操作）
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
   shoot,handleAndroidCapture,saveAllToAlbum,parseExif,parseStoredImageSize,
+  ensureCameraAlive,restartCamera,
   displayDimensions,platform:PLATFORM,
   validateIdentity,get photographer(){return photographer;},
   get tokenInvalid(){return tokenInvalid;},
