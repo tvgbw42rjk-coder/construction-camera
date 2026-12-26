@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 01:09 更新）</title>
+<title>施工拍照（2026/12/27 01:15 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -48,8 +48,33 @@ header h1{font-size:18px;margin:0;white-space:nowrap}
 #installBar{flex:0 0 auto;background:transparent;padding:8px 14px 2px;display:none;text-align:center;position:relative;z-index:3}
 #installBtn{width:100%;max-width:520px;padding:12px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #installHint{margin-top:6px;font-size:17px;font-weight:700;color:#fbbf24;text-shadow:0 1px 4px #000}
-#stage{position:absolute;inset:0;height:100vh;height:100dvh;min-height:66vh;min-height:66dvh;background:#000;z-index:1}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#stage{position:absolute;inset:0;height:100vh;height:100dvh;background:#000;z-index:1}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+/* 蘋果直拿：預覽永遠是橫式框（全寬、4:3），不強制佔 2/3 螢幕，
+   object-fit:contain 完整顯示不裁切；控制列在預覽下方。 */
+body.ios #stage{position:relative;inset:auto;flex:0 0 auto;width:100%;height:auto;aspect-ratio:4/3}
+body.ios #stageMsg{padding:18px 24px}
+body.ios footer{margin-top:0}
+/* 蘋果橫拿：預覽填滿螢幕，快門右側中間、狀態上方、
+   存全部左下、加到桌面縮小靠左上。 */
+@media (orientation:landscape){
+  body.ios #stage{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;aspect-ratio:auto}
+  body.ios header{position:absolute;top:0;left:0;max-width:58vw}
+  body.ios #gpsBar{position:absolute;top:0;right:0;max-width:42vw;text-align:right}
+  body.ios #installBar{position:absolute;top:74px;left:10px;width:250px;padding:0;text-align:left}
+  body.ios #installBtn{width:100%;padding:8px 10px;font-size:16px;border-radius:10px}
+  body.ios #installHint{font-size:14px}
+  body.ios footer{position:absolute;inset:0;margin:0;padding:0;background:transparent;pointer-events:none}
+  body.ios footer>*{pointer-events:auto}
+  body.ios #result{position:absolute;top:42px;left:50%;transform:translateX(-50%);max-width:56vw;margin:0;padding:4px 14px;border-radius:999px;background:rgba(11,21,32,.72);white-space:nowrap}
+  body.ios #result:empty{display:none}
+  body.ios #shutter{position:absolute;right:calc(22px + env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
+  body.ios #shutter:active:not(:disabled){transform:translateY(-50%) scale(.96)}
+  body.ios #saveAllBtn{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:14px;width:auto;max-width:42vw;margin:0}
+  body.ios .hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);max-width:48vw;margin:0}
+  body.ios #editIdentityBtn{position:absolute;right:14px;bottom:8px}
+  body.ios #stageMsg{padding:90px 180px 70px 24px}
+}
 #stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:150px 24px 210px;overflow:auto;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
 #stageMsg[hidden]{display:none}
 #stageMsg .big{font-size:24px;font-weight:700}
@@ -68,7 +93,7 @@ footer{flex:0 0 auto;margin-top:auto;background:linear-gradient(transparent,rgba
 #saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 8px;padding:13px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
-#identityForm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:120px 28px 60px;overflow:auto;background:rgba(11,21,32,.97);z-index:5;text-align:center}
+#identityForm{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 28px;overflow:auto;background:rgba(11,21,32,.97);z-index:5;text-align:center}
 #identityForm[hidden]{display:none}
 #identityForm .big{font-size:28px;font-weight:800;line-height:1.5}
 #identityForm .sub{font-size:17px;line-height:1.6;color:#dbeafe}
@@ -83,7 +108,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:09 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:15 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -96,7 +121,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
   <video id="cam" autoplay playsinline muted></video>
   <div id="androidStage" hidden>
     <div class="big">按下面「拍照」<br>直接開啟手機相機</div>
-    <div class="sub">拍完自動回傳雲端，<br>原檔自動留在手機相簿，照常 LINE 回辦公室。<br>要拍下一張，再按一次「拍照」。</div>
+    <div class="sub">請橫拿手機拍照（照片要橫式）。<br>拍完自動回傳雲端，<br>原檔自動留在手機相簿，照常 LINE 回辦公室。<br>要拍下一張，再按一次「拍照」。</div>
   </div>
   <input type="file" id="photoPicker" accept="image/*" capture="environment" hidden>
   <div id="stageMsg">
@@ -228,6 +253,7 @@ els.editIdentityBtn.addEventListener("click",()=>showIdentityForm(true));
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const PLATFORM=IS_IOS?"ios":"android";
+document.body.classList.add(PLATFORM);
 let tokenInvalid=false;
 function showStage(title,text,btnLabel){
   els.stageTitle.textContent=title;
@@ -304,10 +330,13 @@ async function startCamera(){
   if(tokenInvalid)return;
   showStage("相機開啟中…","第一次使用請按「允許」，讓相機和定位可以使用。<br>之後點桌面圖示就能直接拍照，不用再設定。");
   els.shutter.disabled=true;cameraReady=false;
+  // 成果要橫式：向瀏覽器要求橫式畫面（4:3、寬>高）。
+  // 直拿時預覽仍顯示橫式框；瀏覽器若不理約束給直式串流，
+  // 拍照仍完整擷取整個畫面，不裁切、不假裝橫式（真機實測為準）。
   const tries=[
-    {video:{facingMode:{ideal:"environment"},width:{ideal:4032},height:{ideal:3024}},audio:false},
-    {video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}},audio:false},
-    {video:{facingMode:"environment"},audio:false},
+    {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:4032},height:{ideal:3024}},audio:false},
+    {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:1920},height:{ideal:1440}},audio:false},
+    {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3}},audio:false},
     {video:true,audio:false}
   ];
   let stream=null,lastErr=null;
@@ -522,7 +551,7 @@ function extOf(file){
 }
 // --- 最小 EXIF 解析（JPEG）：拍攝時間＋GPS 座標；解析不到回 null 欄位 ---
 function parseExif(buf){
-  const out={capturedAt:null,lat:null,lng:null};
+  const out={capturedAt:null,lat:null,lng:null,orientation:null,width:null,height:null};
   try{
     const v=new DataView(buf);
     if(v.getUint16(0)!==0xFFD8)return out;
@@ -577,9 +606,20 @@ function parseTiff(v,base,out){
     }
     return arr;
   }
+  function shortOrLong(ent){
+    if(!ent)return null;
+    const p=valuePtr(ent);
+    if(ent.type===3)return u16(p);
+    if(ent.type===4)return u32(p);
+    if(ent.type===1)return v.getUint8(base+p);
+    return null;
+  }
   const ifd0=entries(u32(4));
   const exifIfd=ifd0[0x8769]?entries(u32(valuePtr(ifd0[0x8769]))):{};
   const gpsIfd=ifd0[0x8825]?entries(u32(valuePtr(ifd0[0x8825]))):{};
+  out.orientation=shortOrLong(ifd0[0x0112]); // EXIF Orientation
+  out.width=shortOrLong(exifIfd[0xA002]);   // PixelXDimension（儲存尺寸）
+  out.height=shortOrLong(exifIfd[0xA003]);  // PixelYDimension
   const dt=ascii(exifIfd[0x9003])||ascii(ifd0[0x0132]);
   if(dt){
     const m=dt.match(/^(\d{4}):(\d{2}):(\d{2})[ ](\d{2}):(\d{2}):(\d{2})/);
@@ -597,6 +637,51 @@ function parseTiff(v,base,out){
     if(lngRef==="W")lng=-lng;
     if(isFinite(lat)&&isFinite(lng)&&(lat||lng)){out.lat=lat;out.lng=lng;}
   }
+}
+// 讀檔案儲存尺寸（JPEG SOF／PNG IHDR／HEIC ispe），不解碼整張照片。
+function parseStoredImageSize(buf){
+  try{
+    const v=new DataView(buf),u8=new Uint8Array(buf);
+    if(v.byteLength>=24&&v.getUint32(0)===0x89504E47){ // PNG
+      return{width:v.getUint32(16),height:v.getUint32(20)};
+    }
+    if(v.byteLength>=4&&v.getUint16(0)===0xFFD8){ // JPEG：掃 SOF marker
+      let off=2;
+      const sof=new Set([0xC0,0xC1,0xC2,0xC3,0xC5,0xC6,0xC7,0xC9,0xCA,0xCB,0xCD,0xCE,0xCF]);
+      while(off+4<=v.byteLength){
+        if(u8[off]!==0xFF)break;
+        const marker=u8[off+1];
+        if(marker===0xD8||marker===0x01||(marker>=0xD0&&marker<=0xD7)){off+=2;continue;}
+        const len=v.getUint16(off+2);
+        if(sof.has(marker)&&off+9<=v.byteLength){
+          return{width:v.getUint16(off+7),height:v.getUint16(off+5)};
+        }
+        if(len<2)break;
+        off+=2+len;
+      }
+      return null;
+    }
+    // HEIC/HEIF：找最大的 ispe（影像尺寸）box；irot 旋轉 90/270 度時寬高互換。
+    let best=null,rotation=null;
+    for(let i=0;i+16<=u8.length;i++){
+      const tag=String.fromCharCode(u8[i],u8[i+1],u8[i+2],u8[i+3]);
+      if(tag==="ispe"){
+        const w=v.getUint32(i+8),h=v.getUint32(i+12);
+        if(w&&h&&(!best||w*h>best.width*best.height))best={width:w,height:h};
+      }else if(tag==="irot"&&i+5<=u8.length){
+        rotation=u8[i+4]&3;
+      }
+    }
+    if(best&&(rotation===1||rotation===3))return{width:best.height,height:best.width};
+    return best;
+  }catch(e){return null;}
+}
+// 顯示尺寸：EXIF orientation 5~8 代表寬高互換（橫拿拍、直式儲存等）。
+function displayDimensions(stored,orientation){
+  if(!stored||!stored.width||!stored.height)return null;
+  return orientation>=5&&orientation<=8
+    ?{width:stored.height,height:stored.width}
+    :{width:stored.width,height:stored.height};
 }
 async function makeThumb(blob){
   try{
@@ -616,8 +701,27 @@ async function handleAndroidCapture(file){
   if(!file)return;
   els.shutter.disabled=true;
   try{
-    const exif=parseExif(await file.arrayBuffer());
+    const buf=await file.arrayBuffer();
+    const exif=parseExif(buf);
+    // 成果要橫式：依顯示尺寸檢查（EXIF orientation 5~8 寬高互換）。
+    // 直式不進佇列、不上傳，提示橫拿重拍；原檔仍在手機相簿。
+    let dims=displayDimensions(
+      parseStoredImageSize(buf)||
+        (exif.width&&exif.height?{width:exif.width,height:exif.height}:null),
+      exif.orientation);
+    if(dims&&dims.height>=dims.width){
+      setResult("⚠️ 請橫拿手機重拍（照片要橫式）","wait");
+      return;
+    }
     const thumb=await makeThumb(file);
+    if(!dims&&thumb.width&&thumb.height){
+      // 檔頭讀不到尺寸時用解碼尺寸（已套用方向）再檢查一次。
+      dims={width:thumb.width,height:thumb.height};
+      if(dims.height>=dims.width){
+        setResult("⚠️ 請橫拿手機重拍（照片要橫式）","wait");
+        return;
+      }
+    }
     const fix=(lastFix&&Date.now()-lastFix.at<180000)?lastFix:null;
     const rec=await enqueuePhoto({
       blob:file,ext:extOf(file),source:"album",
@@ -626,7 +730,8 @@ async function handleAndroidCapture(file){
       lng:exif.lng!=null?exif.lng:(fix?fix.lng:null),
       accuracy:exif.lat!=null?null:(fix?fix.accuracy:null),
       hasExif:!!(exif.capturedAt||exif.lat!=null),
-      thumbBase64:thumb.thumbBase64,width:thumb.width,height:thumb.height
+      thumbBase64:thumb.thumbBase64,
+      width:dims?dims.width:thumb.width,height:dims?dims.height:thumb.height
     });
     setResult("⏳ 上傳中…","wait");
     await flushQueue(true,rec.id);
@@ -655,6 +760,7 @@ async function shoot(){
   shooting=true;els.shutter.disabled=true;
   try{
     const v=els.video;
+    // 完整擷取整個串流畫面：不裁切、不旋轉、不截圖。
     const w=v.videoWidth||1920,h=v.videoHeight||1440;
     const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
     canvas.getContext("2d").drawImage(v,0,0,w,h);
@@ -772,7 +878,8 @@ if("serviceWorker" in navigator){
 })();
 // 測試掛勾（不影響工班操作）
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
-  shoot,handleAndroidCapture,saveAllToAlbum,parseExif,platform:PLATFORM,
+  shoot,handleAndroidCapture,saveAllToAlbum,parseExif,parseStoredImageSize,
+  displayDimensions,platform:PLATFORM,
   validateIdentity,get photographer(){return photographer;},
   get tokenInvalid(){return tokenInvalid;},
   get cameraReady(){return cameraReady;}};
