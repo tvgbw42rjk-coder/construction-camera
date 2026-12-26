@@ -34,41 +34,41 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 01:04 更新）</title>
+<title>施工拍照（2026/12/27 01:09 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
-body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#0b1520;color:#fff;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-header{background:#14406b;padding:10px 14px calc(8px);display:flex;align-items:center;gap:10px;flex:0 0 auto}
-header h1{font-size:20px;margin:0}
+body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#0b1520;color:#fff;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;position:relative}
+header{background:rgba(20,64,107,.9);padding:6px 12px;display:flex;align-items:center;gap:8px;flex:0 0 auto;position:relative;z-index:3}
+header h1{font-size:18px;margin:0;white-space:nowrap}
 #vendorLabel{font-size:15px;background:rgba(255,255,255,.18);border-radius:999px;padding:3px 12px}
 #pendingBadge{margin-left:auto;font-size:15px;font-weight:700;background:#f59e0b;color:#1c2733;border-radius:999px;padding:4px 12px;display:none}
-#gpsBar{flex:0 0 auto;background:#10283f;padding:8px 14px;font-size:16px;line-height:1.35}
+#gpsBar{flex:0 0 auto;background:rgba(16,40,63,.85);padding:4px 12px;font-size:15px;line-height:1.3;position:relative;z-index:3}
 #gpsBar .warn{color:#fbbf24;font-weight:700}
-#installBar{flex:0 0 auto;background:#0b1520;padding:10px 14px 4px;display:none;text-align:center}
-#installBtn{width:100%;max-width:520px;padding:18px 20px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:24px;font-weight:800;cursor:pointer}
-#installHint{margin-top:8px;font-size:18px;font-weight:700;color:#fbbf24}
-#stage{flex:1 1 auto;position:relative;background:#000;min-height:0}
+#installBar{flex:0 0 auto;background:transparent;padding:8px 14px 2px;display:none;text-align:center;position:relative;z-index:3}
+#installBtn{width:100%;max-width:520px;padding:12px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#installHint{margin-top:6px;font-size:17px;font-weight:700;color:#fbbf24;text-shadow:0 1px 4px #000}
+#stage{position:absolute;inset:0;height:100vh;height:100dvh;min-height:66vh;min-height:66dvh;background:#000;z-index:1}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
+#stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:150px 24px 210px;overflow:auto;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
 #stageMsg[hidden]{display:none}
 #stageMsg .big{font-size:24px;font-weight:700}
 #stageMsg button{font-size:19px;font-weight:700;padding:14px 28px;border:0;border-radius:12px;background:#f59e0b;color:#1c2733}
-footer{flex:0 0 auto;background:#0b1520;padding:10px 14px calc(14px + env(safe-area-inset-bottom));text-align:center}
-#result{font-size:18px;min-height:26px;margin-bottom:8px;font-weight:700}
+footer{flex:0 0 auto;margin-top:auto;background:linear-gradient(transparent,rgba(11,21,32,.88) 30%);padding:18px 14px calc(8px + env(safe-area-inset-bottom));text-align:center;position:relative;z-index:3}
+#result{font-size:18px;min-height:24px;margin-bottom:6px;font-weight:700;text-shadow:0 1px 4px #000}
 #result.ok{color:#4ade80}#result.wait{color:#fbbf24}#result.err{color:#f87171}
 #shutter{width:104px;height:104px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer}
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
 #shutter:active:not(:disabled){transform:scale(.96)}
-.hint{font-size:14px;color:#cbd5e1;margin-top:8px}
-#androidStage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px;text-align:center;background:#10283f}
+.hint{font-size:13px;color:#e2e8f0;margin-top:5px;text-shadow:0 1px 4px #000}
+#androidStage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:150px 28px 210px;overflow:auto;text-align:center;background:#10283f}
 #androidStage[hidden]{display:none}
 #androidStage .big{font-size:28px;font-weight:800;line-height:1.5}
 #androidStage .sub{font-size:18px;line-height:1.7;color:#dbeafe}
-#saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 12px;padding:18px 20px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:22px;font-weight:800;cursor:pointer}
+#saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 8px;padding:13px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
-#identityForm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;background:rgba(11,21,32,.97);z-index:5;text-align:center}
+#identityForm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:120px 28px 60px;overflow:auto;background:rgba(11,21,32,.97);z-index:5;text-align:center}
 #identityForm[hidden]{display:none}
 #identityForm .big{font-size:28px;font-weight:800;line-height:1.5}
 #identityForm .sub{font-size:17px;line-height:1.6;color:#dbeafe}
@@ -77,12 +77,13 @@ footer{flex:0 0 auto;background:#0b1520;padding:10px 14px calc(14px + env(safe-a
 #identityError{color:#f87171;font-size:18px;font-weight:700;min-height:24px}
 #identityConfirm{width:100%;max-width:420px;padding:18px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:24px;font-weight:800;cursor:pointer}
 #identityCancel{background:transparent;border:0;color:#cbd5e1;font-size:16px;padding:8px;cursor:pointer}
+body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden])) #installBar{display:none}
 #editIdentityBtn{background:transparent;border:0;color:#94a3b8;font-size:13px;padding:4px 8px;cursor:pointer;text-decoration:underline}
 </style>
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:04 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:09 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -704,9 +705,18 @@ els.installBtn.addEventListener("click",async()=>{
     if(accepted)els.installBar.style.display="none";
     return;
   }
+  if(IS_IOS&&navigator.share){
+    // 分享按鈕做在網頁內：點大按鈕直接跳系統分享選單，
+    // 工班不用找瀏覽器分享鈕在哪（每支手機介面不同）。
+    // 選單裡按「加入主畫面」→「新增」。
+    els.installHint.textContent="在選單裡按「加入主畫面」→「新增」";
+    els.installHint.hidden=false;
+    try{await navigator.share({title:"施工拍照",url:location.href});}catch(e){}
+    return;
+  }
   els.installHint.textContent=IS_IOS
     ?"按分享鈕 → 加入主畫面 → 新增"
-    :"按瀏覽器選單 → 安裝應用程式";
+    :"按瀏覽器選單 → 加到主畫面";
   els.installHint.hidden=false;
 });
 window.addEventListener("beforeinstallprompt",e=>{
