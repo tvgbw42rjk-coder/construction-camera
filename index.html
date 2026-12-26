@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 01:18 更新）</title>
+<title>施工拍照（2026/12/27 02:07 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -108,7 +108,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 01:18 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 02:07 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -639,6 +639,13 @@ async function uploadRecord(rec){
     photographer_phone:rec.photographerPhone||(photographer?photographer.phone:null)});
 }
 let flushPromise=null;
+function shortError(e){
+  const m=String((e&&e.message)||e||"未知錯誤").replace(/\s+/g," ").trim();
+  return m.length>60?m.slice(0,60)+"…":m;
+}
+function pendingText(n,err){
+  return "⏳ 已存手機（"+n+" 張待上傳）"+(err?" 原因："+shortError(err):"")+"，有訊號自動補傳";
+}
 // 拍完鎖快門：focusId 是剛拍那張，flush 回傳它的結果
 // done=上傳完成 duplicate=重複 queued=已存手機待補傳 invalid=連結停用。
 // 背景補傳不鎖快門；若背景 flush 進行中，排隊等它跑完再跑，
@@ -648,10 +655,15 @@ async function flushQueue(force,focusId){
   if(flushPromise)return flushPromise.then(()=>flushQueue(force,focusId));
   flushPromise=(async()=>{
     let outcome=focusId?"queued":null;
+    const failures=[];
     try{
       if(navigator.onLine===false){
+        const queued=await queueAll();
         const n=await refreshPending();
-        if(n)setResult("⏳ 已存手機（"+n+" 張待上傳），有訊號自動補傳","wait");
+        if(n){
+          const withErr=queued.find(r=>r.lastError);
+          setResult(pendingText(n,withErr?withErr.lastError:null),"wait");
+        }
         return outcome;
       }
       let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
@@ -676,12 +688,27 @@ async function flushQueue(force,focusId){
             els.shutter.disabled=true;
             return "invalid";
           }
+          // 單張失敗不擋整條佇列：記錄次數/下次重試/原因，繼續下一張。
+          // 本輪每張最多試一次（all 是快照），不會無限迴圈。
           rec.attempts=(rec.attempts||0)+1;
           rec.nextRetry=Date.now()+Math.min(60000,5000*Math.pow(2,rec.attempts-1));
+          rec.lastError=String((e&&e.message)||e||"未知錯誤").slice(0,200);
+          failures.push(rec.lastError);
           await queueAdd(rec);
-          const n=(await queueAll()).length;
-          setResult("⏳ 已存手機（"+n+" 張待上傳），有訊號自動補傳","wait");
-          break; // 離線/網路失敗就停，下一輪再試；快門由拍照流程解鎖可繼續拍
+          continue;
+        }
+      }
+      const remaining=await queueAll();
+      if(remaining.length&&(failures.length||!focusId||outcome==="queued")){
+        const err=failures[0]||(remaining.find(r=>r.lastError)||{}).lastError;
+        if(outcome==="done"){
+          setResult("✅ 上傳完成 "+timeStr(new Date())+
+            "（另有 "+remaining.length+" 張待上傳"+(err?"，原因："+shortError(err):"")+"）","wait");
+        }else if(outcome==="duplicate"){
+          setResult("⚠️ 這張照片已上傳過，不重複上傳（另有 "+remaining.length+
+            " 張待上傳"+(err?"，原因："+shortError(err):"")+"）","wait");
+        }else{
+          setResult(pendingText(remaining.length,err),"wait");
         }
       }
       return outcome;
@@ -712,7 +739,7 @@ async function enqueuePhoto(o){
     ext:o.ext||"jpg",source:o.source,hasExif:!!o.hasExif,
     photographerName:photographer?photographer.name:null,
     photographerPhone:photographer?photographer.phone:null,
-    attempts:0,nextRetry:0
+    attempts:0,nextRetry:0,lastError:null
   };
   await queueAdd(rec);
   await refreshPending();
