@@ -659,7 +659,7 @@ async function shoot(){
     // 待存相簿與上傳佇列分開：上傳成功也不清，存進相簿才清。
     await albumAdd({id:rec.id,blob,capturedAt});
     await refreshSavePending();
-    setResult("⏳ 上傳中…拍完按「存全部到相簿」","wait");
+    setResult("⏳ 上傳中…拍完按「存全部到相簿」，選單按「儲存影像」","wait");
     await flushQueue(true);
   }catch(e){
     setResult("❌ "+(e.message||"拍照失敗，請再拍一次"),"err");
@@ -712,7 +712,7 @@ async function startPlatform(){
   }
   platformStarted=true;
   if(IS_IOS){
-    els.footHint.textContent="連續拍，每張自動上傳；拍完按「存全部到相簿」";
+    els.footHint.textContent="連續拍，每張自動上傳；拍完按「存全部到相簿」，跳出選單再按「儲存影像」";
     await startCamera();
   }else{
     els.video.style.display="none";
