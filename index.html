@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 00:58 更新）</title>
+<title>施工拍照（2026/12/27 00:59 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -45,9 +45,9 @@ header h1{font-size:20px;margin:0}
 #pendingBadge{margin-left:auto;font-size:15px;font-weight:700;background:#f59e0b;color:#1c2733;border-radius:999px;padding:4px 12px;display:none}
 #gpsBar{flex:0 0 auto;background:#10283f;padding:8px 14px;font-size:16px;line-height:1.35}
 #gpsBar .warn{color:#fbbf24;font-weight:700}
-#installBar{flex:0 0 auto;background:#fff7e0;color:#1c2733;padding:10px 14px;font-size:16px;display:none}
-#installBar button{font-size:17px;font-weight:700;padding:10px 18px;border:0;border-radius:10px;background:#14406b;color:#fff;margin-top:6px}
-#installBar .dismiss{background:transparent;color:#555;font-weight:400;padding:10px 8px}
+#installBar{flex:0 0 auto;background:#0b1520;padding:10px 14px 4px;display:none;text-align:center}
+#installBtn{width:100%;max-width:520px;padding:18px 20px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:24px;font-weight:800;cursor:pointer}
+#installHint{margin-top:8px;font-size:18px;font-weight:700;color:#fbbf24}
 #stage{flex:1 1 auto;position:relative;background:#000;min-height:0}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
@@ -82,15 +82,14 @@ footer{flex:0 0 auto;background:#0b1520;padding:10px 14px calc(14px + env(safe-a
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 00:58 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 00:59 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
 <div id="gpsBar">📍 定位中…請稍等</div>
 <div id="installBar">
-  <div id="installText"></div>
-  <button type="button" id="installBtn">安裝到桌面</button>
-  <button type="button" class="dismiss" id="installDismiss">不用了</button>
+  <button type="button" id="installBtn">📲 加到桌面</button>
+  <div id="installHint" hidden></div>
 </div>
 <div id="stage">
   <video id="cam" autoplay playsinline muted></video>
@@ -130,8 +129,7 @@ const SUPABASE_ANON_KEY="sb_publishable_6b4JkWDuRLaPiQDy5DvIeg_bC4Ps30h";
 const API_BASE=window.__CAMERA_API_BASE__||(SUPABASE_URL+"/functions/v1/camera-api");
 const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
-  installBar:$("installBar"),installText:$("installText"),installBtn:$("installBtn"),
-  installDismiss:$("installDismiss"),video:$("cam"),stageMsg:$("stageMsg"),
+  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
   result:$("result"),shutter:$("shutter"),androidStage:$("androidStage"),
   picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
@@ -687,38 +685,35 @@ async function shoot(){
 }
 els.shutter.addEventListener("click",shoot);
 
-// ===== 安裝到桌面（只提示一次）=====
+// ===== 加到桌面：一顆大按鈕 =====
+// 安卓：點按鈕直接跳系統安裝。蘋果：系統不給網頁直接加主畫面，
+// 點按鈕只顯示一行短提示，不放長說明。
 function isStandalone(){
   return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 }
 function maybeShowInstall(){
-  if(isStandalone())return;
-  try{if(localStorage.getItem("cameraInstallDismissed"))return;}catch(e){}
-  const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
-  if(window.__installPrompt){
-    els.installText.textContent="把「施工拍照」安裝到桌面，之後點圖示就能直接拍照。";
-    els.installBtn.style.display="";
-    els.installBar.style.display="block";
-  }else if(isIOS){
-    els.installText.innerHTML="把「施工拍照」加到桌面：點下方「分享」按鈕 →「加入主畫面」→「新增」。之後點桌面圖示就能直接拍照。";
-    els.installBtn.style.display="none";
-    els.installBar.style.display="block";
-  }
+  els.installBar.style.display=isStandalone()?"none":"block";
 }
 els.installBtn.addEventListener("click",async()=>{
   const p=window.__installPrompt;
-  if(!p)return;
-  p.prompt();
-  try{await p.userChoice;}catch(e){}
-  window.__installPrompt=null;
-  els.installBar.style.display="none";
-});
-els.installDismiss.addEventListener("click",()=>{
-  try{localStorage.setItem("cameraInstallDismissed","1");}catch(e){}
-  els.installBar.style.display="none";
+  if(p){
+    p.prompt();
+    let accepted=false;
+    try{accepted=(await p.userChoice).outcome==="accepted";}catch(e){}
+    window.__installPrompt=null;
+    if(accepted)els.installBar.style.display="none";
+    return;
+  }
+  els.installHint.textContent=IS_IOS
+    ?"按下方分享鈕 → 加入主畫面 → 新增"
+    :"按瀏覽器選單 → 安裝應用程式";
+  els.installHint.hidden=false;
 });
 window.addEventListener("beforeinstallprompt",e=>{
   e.preventDefault();window.__installPrompt=e;maybeShowInstall();
+});
+window.addEventListener("appinstalled",()=>{
+  window.__installPrompt=null;els.installBar.style.display="none";
 });
 
 let platformStarted=false;
