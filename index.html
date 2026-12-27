@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 13:14 更新）</title>
+<title>施工拍照（2026/12/27 13:15 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -46,6 +46,8 @@ header h1{font-size:18px;margin:0;white-space:nowrap}
 #gpsBar .warn{color:#fbbf24;font-weight:700}
 #installBar{flex:0 0 auto;background:transparent;padding:8px 14px 2px;display:none;text-align:center;position:relative;z-index:3}
 #installBtn{width:100%;max-width:520px;padding:12px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#installStepsToggle{display:block;width:100%;max-width:520px;margin:6px auto 0;padding:7px 12px;border:0;border-radius:10px;background:rgba(11,21,32,.88);color:#fbbf24;font-size:16px;font-weight:800;cursor:pointer}
+#installStepsToggle[hidden]{display:none}
 #installHint{margin:8px auto 0;max-width:520px;padding:10px 14px;border-radius:14px;background:rgba(11,21,32,.88);font-size:18px;font-weight:700;line-height:1.45;color:#fff;text-align:left;text-shadow:0 1px 4px #000}
 #installHint[hidden]{display:none}
 #installHint ol{margin:0;padding-left:30px}
@@ -119,13 +121,14 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:14 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:15 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
 <div id="gpsBar">📍 定位中…請稍等</div>
 <div id="installBar">
   <button type="button" id="installBtn">📲 施工拍照 App 加到桌面</button>
+  <button type="button" id="installStepsToggle" hidden>加到桌面步驟（點開看）</button>
   <div id="installHint" hidden></div>
 </div>
 <div id="stage">
@@ -171,7 +174,7 @@ const SUPABASE_ANON_KEY="sb_publishable_6b4JkWDuRLaPiQDy5DvIeg_bC4Ps30h";
 const API_BASE=window.__CAMERA_API_BASE__||(SUPABASE_URL+"/functions/v1/camera-api");
 const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
-  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),video:$("cam"),stageMsg:$("stageMsg"),
+  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),installStepsToggle:$("installStepsToggle"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
   result:$("result"),shutter:$("shutter"),androidStage:$("androidStage"),
   picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
@@ -1102,6 +1105,7 @@ function maybeShowInstall(){
 // 5 步，不再分真 Safari 短版——偵測會在內建瀏覽器誤判（Max 截圖
 // 步驟 2 錯顯示「加入主畫面」），寧可多兩步也不能少關鍵那步。
 // 已加桌面 standalone 不顯示。
+let installStepsExpanded=false;
 function renderInstallSteps(){
   if(!IS_IOS||BROWSER_GATE||isStandalone())return;
   const steps=[
@@ -1112,8 +1116,13 @@ function renderInstallSteps(){
     "按「新增」，桌面就出現圖示",
   ];
   els.installHint.innerHTML="<ol>"+steps.map(t=>"<li>"+t+"</li>").join("")+"</ol>";
-  els.installHint.hidden=false;
+  els.installStepsToggle.hidden=false;
+  els.installHint.hidden=!installStepsExpanded;
 }
+els.installStepsToggle.addEventListener("click",()=>{
+  installStepsExpanded=!installStepsExpanded;
+  els.installHint.hidden=!installStepsExpanded;
+});
 els.installBtn.addEventListener("click",async()=>{
   const p=window.__installPrompt;
   if(p){
