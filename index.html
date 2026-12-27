@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 12:20 更新）</title>
+<title>施工拍照（2026/12/27 12:24 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -108,7 +108,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:20 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:24 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -609,7 +609,7 @@ async function saveAllToAlbum(){
     setResult("✅ 已存到相簿，可 LINE 回辦公室","ok");
   }catch(e){
     // 取消分享：照片保留，待存張數不變，可再按一次。
-    if(e&&e.name==="AbortError")setResult("⏳ 還沒存到相簿（"+all.length+" 張），拍完再按上面按鈕","wait");
+    if(e&&e.name==="AbortError")setResult("",""); // 取消存相簿不提醒，按鈕保留可再按
     else setResult("❌ 存相簿失敗，照片還在，請再按一次","err");
   }finally{
     savingAlbum=false;els.saveAllBtn.disabled=false;
@@ -1066,7 +1066,7 @@ async function startPlatform(){
   }
   platformStarted=true;
   if(IS_IOS){
-    els.footHint.textContent="連續拍，每張自動上傳；拍完按「存全部到相簿」，跳出選單再按「儲存影像」";
+    els.footHint.textContent="";els.footHint.style.display="none";
     await startCamera();
   }else{
     els.video.style.display="none";
