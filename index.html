@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 13:51 更新）</title>
+<title>施工照片定位回傳（2026/12/27 13:56 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -47,9 +47,12 @@ header h1{font-size:18px;margin:0;white-space:nowrap}
 #gpsLock{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:4;max-width:92vw;padding:18px 24px;border-radius:18px;background:rgba(11,21,32,.9);color:#fbbf24;font-size:30px;font-weight:800;line-height:1.35;text-align:center;pointer-events:none;box-shadow:0 4px 24px rgba(0,0,0,.5)}
 #gpsLock[hidden]{display:none}
 #installBar{flex:0 0 auto;background:transparent;padding:8px 14px 2px;display:none;text-align:center;position:relative;z-index:3}
+body.install-guide #gpsBar,body.install-guide #stage,body.install-guide footer{display:none}
+body.install-guide #installBar{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:auto;padding:24px 22px calc(24px + env(safe-area-inset-bottom));background:#0b1520}
+#installGuideTitle{font-size:30px;font-weight:800;line-height:1.4}
+#installGuideSub{font-size:19px;line-height:1.6;color:#dbeafe}
+#installEscape{margin-top:8px;padding:8px 14px;border:0;background:transparent;color:#cbd5e1;font-size:16px;text-decoration:underline;cursor:pointer}
 #installBtn{width:100%;max-width:520px;padding:12px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
-#installStepsToggle{display:block;width:100%;max-width:520px;margin:6px auto 0;padding:7px 12px;border:0;border-radius:10px;background:rgba(11,21,32,.88);color:#fbbf24;font-size:16px;font-weight:800;cursor:pointer}
-#installStepsToggle[hidden]{display:none}
 #installHint{margin:8px auto 0;max-width:520px;padding:10px 14px;border-radius:14px;background:rgba(11,21,32,.88);font-size:18px;font-weight:700;line-height:1.45;color:#fff;text-align:left;text-shadow:0 1px 4px #000}
 #installHint[hidden]{display:none}
 #installHint ol{margin:0;padding-left:30px}
@@ -70,6 +73,8 @@ body.ios footer{margin-top:0}
   body.ios #gpsBar{position:absolute;top:0;right:0;max-width:42vw;text-align:right}
   body.ios #installBar{position:absolute;top:calc(74px + env(safe-area-inset-top));left:10px;width:250px;padding:0;text-align:left}
   body.ios #installBtn{width:100%;padding:8px 10px;font-size:16px;border-radius:10px}
+  body.ios.install-guide #installBar{position:relative;top:auto;left:auto;width:auto;padding:18px 22px calc(18px + env(safe-area-inset-bottom));text-align:center}
+  body.ios.install-guide #installBtn{width:100%;max-width:520px;padding:12px 16px;font-size:21px}
   body.ios #installHint{font-size:14px;padding:7px 10px}
   body.ios #installHint ol{padding-left:24px}
   body.ios #installHint li{margin:3px 0}
@@ -123,15 +128,17 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:51 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:56 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
 <div id="gpsBar">📍 定位中…請稍等</div>
 <div id="installBar">
+  <div id="installGuideTitle">先把施工拍照<br>加到桌面</div>
+  <div id="installGuideSub">加好後，之後點桌面圖示<br>就能直接拍照。</div>
   <button type="button" id="installBtn">📲 施工拍照 App 加到桌面</button>
-  <button type="button" id="installStepsToggle" hidden>加到桌面步驟（點開看）</button>
   <div id="installHint" hidden></div>
+  <button type="button" id="installEscape">先直接拍照</button>
 </div>
 <div id="stage">
   <div id="gpsLock" hidden>定位中…</div>
@@ -177,7 +184,7 @@ const SUPABASE_ANON_KEY="sb_publishable_6b4JkWDuRLaPiQDy5DvIeg_bC4Ps30h";
 const API_BASE=window.__CAMERA_API_BASE__||(SUPABASE_URL+"/functions/v1/camera-api");
 const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
-  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),installStepsToggle:$("installStepsToggle"),video:$("cam"),stageMsg:$("stageMsg"),
+  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),installEscape:$("installEscape"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
   result:$("result"),shutter:$("shutter"),androidStage:$("androidStage"),
   picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
@@ -265,6 +272,7 @@ els.identityConfirm.addEventListener("click",()=>{
 //       待存照片存 IndexedDB，誤關重開仍在，分享完成才清除。
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const IS_ANDROID=/Android/.test(navigator.userAgent);
 const PLATFORM=IS_IOS?"ios":"android";
 document.body.classList.add(PLATFORM);
 
@@ -1127,38 +1135,61 @@ async function shoot(){
 }
 els.shutter.addEventListener("click",shoot);
 
-// ===== 加到桌面：一顆大按鈕＋大字編號步驟 =====
-// 安卓：點按鈕直接跳系統安裝。蘋果：系統不給網頁直接加主畫面，
-// 步驟大字編號寫在橘色按鈕下面，一律完整版 5 步。
+// ===== 加到桌面自動分流導引（Max 2026-12-27）=====
+// 同一個廠商網址自動偵測系統：非 standalone 第一個畫面只做加到桌面導引，
+// 不先開相機，避免工班分心或卡在拍照頁。安卓一顆大按鈕跳系統確認，
+// 沒有系統提示時顯示 Chrome 編號步驟；蘋果橘色按鈕＋完整 5 步展開。
+// 已用桌面圖示開啟（standalone）直接進拍照，不顯示導引。
+// 小字「先直接拍照」是測試/急用逃生口，不搶導引重點。
 function isStandalone(){
   return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 }
-function maybeShowInstall(){
-  els.installBar.style.display=isStandalone()?"none":"block";
-  renderInstallSteps();
+let installGuideDismissed=false;
+let installGuideActive=false;
+let cameraInitStarted=false;
+function shouldShowInstallGuide(){
+  return !BROWSER_GATE&&!installGuideDismissed&&(IS_IOS||IS_ANDROID)&&!isStandalone();
 }
-// 工班要簡單化、步驟化（Max 2026-12-27）：加到桌面步驟直接大字編號
-// 寫在橘色按鈕下面，不用工班自己想。蘋果非 standalone 一律完整版
-// 5 步，不再分真 Safari 短版——偵測會在內建瀏覽器誤判（Max 截圖
-// 步驟 2 錯顯示「加入主畫面」），寧可多兩步也不能少關鍵那步。
-// 已加桌面 standalone 不顯示。
-let installStepsExpanded=false;
-function renderInstallSteps(){
-  if(!IS_IOS||BROWSER_GATE||isStandalone())return;
-  const steps=[
+function renderInstallSteps(showAndroidFallback){
+  const steps=IS_IOS?[
     "按上面橘色按鈕",
     "選單往下滑，按「在 Safari 中打開」",
     "按分享圖示（方框加向上箭頭）",
     "選單往下滑，按「加入主畫面」",
     "按「新增」，桌面就出現圖示",
+  ]:[
+    "按右上角「⋮」",
+    "按「加到主畫面」",
+    "按「新增」，桌面就出現圖示",
   ];
   els.installHint.innerHTML="<ol>"+steps.map(t=>"<li>"+t+"</li>").join("")+"</ol>";
-  els.installStepsToggle.hidden=false;
-  els.installHint.hidden=!installStepsExpanded;
+  els.installHint.hidden=!(IS_IOS||showAndroidFallback);
 }
-els.installStepsToggle.addEventListener("click",()=>{
-  installStepsExpanded=!installStepsExpanded;
-  els.installHint.hidden=!installStepsExpanded;
+function maybeShowInstall(){
+  if(!shouldShowInstallGuide()){
+    installGuideActive=false;
+    document.body.classList.remove("install-guide");
+    els.installBar.style.display="none";
+    return false;
+  }
+  installGuideActive=true;
+  document.body.classList.add("install-guide");
+  els.installBar.style.display="flex";
+  renderInstallSteps(false);
+  return true;
+}
+async function beginCameraFlow(){
+  if(cameraInitStarted)return;
+  cameraInitStarted=true;
+  startGps();
+  if(!photographer)showIdentityForm();
+  else await startPlatform();
+  flushQueue(true);
+}
+els.installEscape.addEventListener("click",async()=>{
+  installGuideDismissed=true;
+  maybeShowInstall();
+  await beginCameraFlow();
 });
 els.installBtn.addEventListener("click",async()=>{
   const p=window.__installPrompt;
@@ -1167,27 +1198,27 @@ els.installBtn.addEventListener("click",async()=>{
     let accepted=false;
     try{accepted=(await p.userChoice).outcome==="accepted";}catch(e){}
     window.__installPrompt=null;
-    if(accepted)els.installBar.style.display="none";
+    if(accepted){
+      els.installHint.innerHTML="✅ 已加到桌面<br>請回桌面點「施工拍照」圖示開始拍照。";
+      els.installHint.hidden=false;
+    }
     return;
   }
   if(IS_IOS&&navigator.share){
-    // 分享按鈕做在網頁內：點大按鈕直接跳系統分享選單，
-    // 工班不用找瀏覽器分享鈕在哪（每支手機介面不同）。
-    // 步驟已大字編號寫在按鈕下面，照著按就好。
-    renderInstallSteps();
+    renderInstallSteps(false);
     try{await navigator.share({title:"施工照片定位回傳",url:location.href});}catch(e){}
-    await ensureCameraAlive("after-install-share");
     return;
   }
-  if(IS_IOS){renderInstallSteps();return;}
-  els.installHint.textContent="按瀏覽器選單 → 加到主畫面";
-  els.installHint.hidden=false;
+  renderInstallSteps(true); // 安卓無系統提示/蘋果無分享：編號步驟展開
 });
 window.addEventListener("beforeinstallprompt",e=>{
-  e.preventDefault();window.__installPrompt=e;maybeShowInstall();
+  e.preventDefault();window.__installPrompt=e;
+  if(installGuideActive)renderInstallSteps(false);
 });
 window.addEventListener("appinstalled",()=>{
-  window.__installPrompt=null;els.installBar.style.display="none";
+  window.__installPrompt=null;
+  els.installHint.innerHTML="✅ 已加到桌面<br>請回桌面點「施工拍照」圖示開始拍照。";
+  els.installHint.hidden=false;
 });
 
 let platformStarted=false;
@@ -1237,15 +1268,11 @@ if("serviceWorker" in navigator){
   await refreshSavePending(); // 蘋果誤關重開：待存張數與按鈕立刻回來
   const ok=await verifyVendor();
   if(!ok)return;
-  maybeShowInstall();
-  startGps();
-  if(!photographer){
-    // 第一次使用：先填姓名＋手機一次，填完才開相機。
-    showIdentityForm();
-  }else{
-      await startPlatform();
+  if(maybeShowInstall()){
+    flushQueue(true); // 導引期間仍補傳舊佇列，但不開相機/定位/身分表單
+    return;
   }
-  flushQueue(true);
+  await beginCameraFlow();
 })();
 // 測試掛勾（不影響工班操作）
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
@@ -1255,7 +1282,8 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   validateIdentity,get photographer(){return photographer;},
   get tokenInvalid(){return tokenInvalid;},
   get cameraReady(){return cameraReady;},
-  get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk};
+  get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
+  get installGuideActive(){return installGuideActive;}};
 </script>
 </body>
 </html>
