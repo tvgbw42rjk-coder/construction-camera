@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 19:06 更新）</title>
+<title>施工照片定位回傳（2026/12/27 19:15 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -57,6 +57,8 @@ body.install-guide #installBar{flex:1 1 auto;display:flex;flex-direction:column;
 #installGuideTitle{font-size:30px;font-weight:800;line-height:1.4}
 #installGuideSub{font-size:19px;line-height:1.6;color:#dbeafe}
 #installBtn{width:100%;max-width:520px;padding:12px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#openAppBtn{display:none;width:100%;max-width:520px;padding:14px 16px;border-radius:14px;background:#16a34a;color:#fff;font-size:22px;font-weight:800;text-align:center;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.45);box-sizing:border-box}
+body.android.install-guide #openAppBtn{display:block}
 #installHint{margin:8px auto 0;max-width:520px;padding:10px 14px;border-radius:14px;background:rgba(11,21,32,.88);font-size:18px;font-weight:700;line-height:1.45;color:#fff;text-align:left;text-shadow:0 1px 4px #000}
 #installHint[hidden]{display:none}
 #installHint ol{margin:0;padding-left:30px}
@@ -115,7 +117,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 19:06 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 19:15 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -124,6 +126,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
   <div id="installGuideTitle">先把施工拍照<br>加到桌面</div>
   <div id="installGuideSub">加好後，之後點桌面圖示<br>就能直接拍照。</div>
   <button type="button" id="installBtn">📲 施工拍照 App 加到桌面</button>
+  <a id="openAppBtn" href="#">▶ 開啟 App（自動帶入）</a>
   <div id="installHint" hidden></div>
   <div id="installArrow" aria-hidden="true">按這裡<span class="arrow">↓</span></div>
 </div>
@@ -166,7 +169,7 @@ const SUPABASE_ANON_KEY="sb_publishable_6b4JkWDuRLaPiQDy5DvIeg_bC4Ps30h";
 const API_BASE=window.__CAMERA_API_BASE__||(SUPABASE_URL+"/functions/v1/camera-api");
 const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
-  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),video:$("cam"),stageMsg:$("stageMsg"),
+  installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),openAppBtn:$("openAppBtn"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
   result:$("result"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
   identityForm:$("identityForm"),identityName:$("identityName"),
@@ -1192,7 +1195,8 @@ function renderInstallSteps(showAndroidFallback){
     document.getElementById("installGuideTitle").innerHTML="先把施工拍照<br>App 裝到桌面";
     document.getElementById("installGuideSub").innerHTML="安卓用 App 拍照，照片自動進相簿。<br>照下面步驟裝一次就好。";
     els.installBtn.textContent="📲 下載施工拍照 App";
-    const steps=["按上面橘色按鈕下載","下載完按「開啟」或點下載檔案","按「安裝」（跳出允許就按允許）","回桌面點「施工拍照」圖示","第一次貼上這條連結、填姓名手機"];
+    els.openAppBtn.href="constructioncamera://setup?v="+encodeURIComponent(vendorToken);
+    const steps=["按上面橘色按鈕下載","下載完按「開啟」或點下載檔案","按「安裝」（跳出允許就按允許）","裝好回來這頁，按綠色「開啟 App」","第一次填姓名手機就好"];
     els.installHint.innerHTML="<ol>"+steps.map(t=>"<li>"+t+"</li>").join("")+"</ol>";
     els.installHint.hidden=false;return;
   }
