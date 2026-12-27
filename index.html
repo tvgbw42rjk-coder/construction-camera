@@ -1235,8 +1235,13 @@ function fitPreview(){
   const stage=document.getElementById("stage");
   if(stage){stage.style.position="absolute";stage.style.inset="0";stage.style.width="100%";stage.style.height="100%";}
   const landscape=window.innerWidth>=window.innerHeight;
-  els.video.style.width=landscape?"auto":"min(100vw,75dvh)";
-  els.video.style.height=landscape?(window.innerHeight+"px"):"auto";
+  // iOS 切回前景時 dvh 可能停在舊值（預覽縮小），改用實際視窗像素計算。
+  const boxW=window.innerWidth,boxH=window.innerHeight;
+  const vw=landscape?Math.min(boxH,boxW*3/4)*4/3:Math.min(boxW,boxH*3/4);
+  els.video.style.width=vw+"px";
+  els.video.style.height=(landscape?vw*3/4:vw*4/3)+"px";
+  const ui=document.getElementById("uiLayer");
+  if(ui){ui.style.width=landscape?boxH+"px":"";ui.style.height=landscape?boxW+"px":"";}
   els.video.style.maxWidth="100vw";
   els.video.style.aspectRatio=landscape?"4/3":"3/4";
   els.video.style.objectFit="cover";
@@ -1247,6 +1252,12 @@ function fitPreviewDebounced(){ // 轉向時 resize 連發，合併成一次重�
   fitPreviewTimer=setTimeout(()=>requestAnimationFrame(fitPreview),80);
 }
 window.addEventListener("resize",fitPreviewDebounced);
+// 切回 App 後 iOS 尺寸會晚一點才更新，多量兩次。
+function refitLater(){[100,400,1200].forEach(t=>setTimeout(fitPreview,t));}
+window.addEventListener("pageshow",refitLater);
+window.addEventListener("focus",refitLater);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refitLater();});
+if(window.visualViewport)window.visualViewport.addEventListener("resize",fitPreviewDebounced);
 window.addEventListener("orientationchange",fitPreviewDebounced);
 els.video.addEventListener("loadedmetadata",fitPreview);
 let platformStarted=false;
