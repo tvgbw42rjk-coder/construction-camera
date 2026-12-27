@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 16:22 更新）</title>
+<title>施工照片定位回傳（2026/12/27 16:33 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -133,7 +133,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:22 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:33 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -316,6 +316,10 @@ function gateTargetUrl(kind){
     ";package=com.android.chrome;S.browser_fallback_url="+
     encodeURIComponent(location.href)+";end";
 }
+let gateRedirectAttempted=false;
+if(!BROWSER_GATE){
+  try{sessionStorage.removeItem("ccGateRedirectAt");}catch(e){}
+}
 if(BROWSER_GATE){
   document.body.classList.add("gated");
   if(BROWSER_GATE==="chrome"){
@@ -324,7 +328,19 @@ if(BROWSER_GATE){
     els.gateOpen.textContent="用 Chrome 開啟";
   }
   els.gateOpen.href=gateTargetUrl(BROWSER_GATE);
-  els.gate.hidden=false;
+  // 先自動跳正確瀏覽器，省略閘門頁；跳不過去（還在本頁）900ms 後
+  // 才顯示備援按鈕。sessionStorage 時間旗標防迴圈：剛跳過又回到
+  // 本頁（跳轉被擋/按返回）直接顯示備援，不再自動跳。
+  let lastRedirectAt=0;
+  try{lastRedirectAt=Number(sessionStorage.getItem("ccGateRedirectAt"))||0;}catch(e){}
+  if(Date.now()-lastRedirectAt<15000){
+    els.gate.hidden=false;
+  }else{
+    gateRedirectAttempted=true;
+    try{sessionStorage.setItem("ccGateRedirectAt",String(Date.now()));}catch(e){}
+    try{location.href=gateTargetUrl(BROWSER_GATE);}catch(e){}
+    setTimeout(()=>{els.gate.hidden=false;},900);
+  }
   els.gateCopy.addEventListener("click",async()=>{
     let ok=false;
     try{await navigator.clipboard.writeText(location.href);ok=true;}catch(e){}
@@ -1274,7 +1290,7 @@ if("serviceWorker" in navigator){
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
   shoot,handleAndroidCapture,saveAllToAlbum,parseExif,parseStoredImageSize,
   ensureCameraAlive,restartCamera,
-  displayDimensions,platform:PLATFORM,browserGate:BROWSER_GATE,gateTargetUrl,
+  displayDimensions,platform:PLATFORM,browserGate:BROWSER_GATE,gateTargetUrl,get gateRedirectAttempted(){return gateRedirectAttempted;},
   validateIdentity,get photographer(){return photographer;},
   get tokenInvalid(){return tokenInvalid;},
   get cameraReady(){return cameraReady;},
