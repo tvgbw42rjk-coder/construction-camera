@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>(function(){try{if(/Line\//.test(navigator.userAgent||"")&&!new URLSearchParams(location.search).has("openExternalBrowser")){var u=new URL(location.href);u.searchParams.set("openExternalBrowser","1");location.replace(u.toString());}}catch(e){}})();</script>
 <meta name="theme-color" content="#14406b">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
@@ -34,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 12:44 更新）</title>
+<title>施工拍照（2026/12/27 12:58 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -102,11 +101,19 @@ footer{flex:0 0 auto;margin-top:0;background:linear-gradient(transparent,rgba(11
 #identityError{color:#f87171;font-size:18px;font-weight:700;min-height:24px}
 #identityConfirm{width:100%;max-width:420px;padding:18px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:24px;font-weight:800;cursor:pointer}
 body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden])) #installBar{display:none}
+#browserGate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:40px 28px;background:#0b1520;z-index:10;text-align:center}
+#browserGate[hidden]{display:none}
+#browserGate .big{font-size:28px;font-weight:800;line-height:1.5}
+#browserGate .sub{font-size:18px;line-height:1.7;color:#dbeafe}
+#gateOpenBtn{display:block;width:100%;max-width:420px;padding:20px;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:26px;font-weight:800;text-decoration:none}
+#gateCopyBtn{width:100%;max-width:420px;padding:16px;border:2px solid #f59e0b;border-radius:14px;background:transparent;color:#fbbf24;font-size:21px;font-weight:800;cursor:pointer}
+#gateMsg{font-size:17px;font-weight:700;color:#4ade80;min-height:24px}
+body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,body.gated footer{display:none}
 </style>
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:44 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:58 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -138,6 +145,13 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
     <button type="button" id="identityConfirm">確定，開始拍照</button>
   </div>
 </div>
+<div id="browserGate" hidden>
+  <div class="big" id="gateTitle">請用 Safari 開啟</div>
+  <div class="sub" id="gateText">這個瀏覽器沒辦法把施工拍照加到桌面。<br>按下面按鈕，改用 Safari 開啟同一頁。</div>
+  <a id="gateOpenBtn" href="#">用 Safari 開啟</a>
+  <button type="button" id="gateCopyBtn">複製連結</button>
+  <div id="gateMsg" aria-live="polite"></div>
+</div>
 <footer>
   <div id="result" aria-live="polite"></div>
   <button type="button" id="saveAllBtn">相片存到相簿</button>
@@ -157,7 +171,8 @@ const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
   picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
   identityForm:$("identityForm"),identityName:$("identityName"),
   identityPhone:$("identityPhone"),identityError:$("identityError"),
-  identityConfirm:$("identityConfirm")};
+  identityConfirm:$("identityConfirm"),gate:$("browserGate"),gateTitle:$("gateTitle"),
+  gateText:$("gateText"),gateOpen:$("gateOpenBtn"),gateCopy:$("gateCopyBtn"),gateMsg:$("gateMsg")};
 
 // ===== 廠商身分（連結 token；桌面圖示 start_url 帶 token）=====
 function getCookieToken(){const m=document.cookie.match(/(?:^|;\s*)cameraVendorToken=([^;]*)/);return m?decodeURIComponent(m[1]):"";}
@@ -240,6 +255,67 @@ const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const PLATFORM=IS_IOS?"ios":"android";
 document.body.classList.add(PLATFORM);
+
+// ===== 瀏覽器偵測閘門（Max 2026-12-27 核准）=====
+// 連結傳出去無法控制工班用哪個瀏覽器開：蘋果加到桌面只有 Safari 能做，
+// Chrome／LINE 內建等開了會卡住；安卓 LINE 內建也無法一鍵加桌面。
+// 偵測到錯誤瀏覽器時只顯示一顆大按鈕跳到正確瀏覽器（同一頁、
+// token 參數完整保留），另留「複製連結」備援。正確瀏覽器、
+// 已加到桌面的 standalone、桌面版完全不變，照常拍照流程。
+// 跳 Safari 用 x-safari-https（蘋果未公開方法，多數 App 放行但
+// 不保證，故備援複製連結必須留）；不記錄、不顯示 token。
+function detectBrowserGate(){
+  const ua=navigator.userAgent||"";
+  let standalone=false;
+  try{standalone=window.matchMedia("(display-mode: standalone)").matches||
+    navigator.standalone===true;}catch(e){}
+  if(standalone)return null;
+  if(IS_IOS){
+    const nonSafari=/(CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|Line\/|FBAN|FBAV|Instagram|MicroMessenger|GSA\/|YaBrowser|DuckDuckGo|Vivaldi|Arc\/|Brave)/.test(ua)||
+      !/Version\/[\d.]+.*Safari\//.test(ua); // 內建 WebView 通常沒有 Version/Safari
+    return nonSafari?"safari":null;
+  }
+  if(/Android/.test(ua)&&/Line\//.test(ua))return "chrome";
+  return null;
+}
+const BROWSER_GATE=detectBrowserGate();
+function gateTargetUrl(kind){
+  if(kind==="safari"){
+    return location.href.replace(/^https?:/,m=>m==="https:"?"x-safari-https:":"x-safari-http:");
+  }
+  // 安卓 LINE → Chrome intent；token 在 query 完整保留，
+  // Chrome 未安裝時 fallback 回原頁。
+  const u=new URL(location.href);
+  return "intent://"+u.host+u.pathname+u.search+
+    "#Intent;scheme="+u.protocol.replace(":","")+
+    ";package=com.android.chrome;S.browser_fallback_url="+
+    encodeURIComponent(location.href)+";end";
+}
+if(BROWSER_GATE){
+  document.body.classList.add("gated");
+  if(BROWSER_GATE==="chrome"){
+    els.gateTitle.textContent="請用 Chrome 開啟";
+    els.gateText.innerHTML="LINE 裡面沒辦法把施工拍照加到桌面。<br>按下面按鈕，改用 Chrome 開啟同一頁。";
+    els.gateOpen.textContent="用 Chrome 開啟";
+  }
+  els.gateOpen.href=gateTargetUrl(BROWSER_GATE);
+  els.gate.hidden=false;
+  els.gateCopy.addEventListener("click",async()=>{
+    let ok=false;
+    try{await navigator.clipboard.writeText(location.href);ok=true;}catch(e){}
+    if(!ok){
+      try{
+        const ta=document.createElement("textarea");
+        ta.value=location.href;ta.style.position="fixed";ta.style.opacity="0";
+        document.body.appendChild(ta);ta.select();
+        ok=document.execCommand("copy");ta.remove();
+      }catch(e){}
+    }
+    els.gateMsg.textContent=ok
+      ?(BROWSER_GATE==="safari"?"✅ 已複製，請貼到 Safari 開啟":"✅ 已複製，請貼到 Chrome 開啟")
+      :"複製失敗，請長按網址列複製連結";
+  });
+}
 let tokenInvalid=false;
 function showStage(title,text,btnLabel){
   els.stageTitle.textContent=title;
@@ -1065,25 +1141,27 @@ async function startPlatform(){
   }
 }
 // ===== 啟動 =====
-window.addEventListener("online",()=>flushQueue(true));
+window.addEventListener("online",()=>{if(!BROWSER_GATE)flushQueue(true);});
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible"){
+  if(document.visibilityState==="visible"&&!BROWSER_GATE){
     ensureCameraAlive("visibility-visible");
     flushQueue(true);
   }
 });
 window.addEventListener("pageshow",()=>{
+  if(BROWSER_GATE)return;
   ensureCameraAlive("pageshow");
   flushQueue(true);
 });
 window.addEventListener("focus",()=>{
   ensureCameraAlive("focus");
 });
-setInterval(()=>flushQueue(false),30000);
+setInterval(()=>{if(!BROWSER_GATE)flushQueue(false);},30000);
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 (async function init(){
+  if(BROWSER_GATE)return; // 錯誤瀏覽器只顯示跳轉按鈕，不開相機/定位/身分表單
   renderGps();
   await refreshPending();
   await refreshSavePending(); // 蘋果誤關重開：待存張數與按鈕立刻回來
@@ -1103,7 +1181,7 @@ if("serviceWorker" in navigator){
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
   shoot,handleAndroidCapture,saveAllToAlbum,parseExif,parseStoredImageSize,
   ensureCameraAlive,restartCamera,
-  displayDimensions,platform:PLATFORM,
+  displayDimensions,platform:PLATFORM,browserGate:BROWSER_GATE,gateTargetUrl,
   validateIdentity,get photographer(){return photographer;},
   get tokenInvalid(){return tokenInvalid;},
   get cameraReady(){return cameraReady;}};
