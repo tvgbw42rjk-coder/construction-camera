@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14406b">
-<title>施工拍照管理（2026/12/27 13:27 更新）</title>
+<title>施工照片定位回傳管理（2026/12/27 13:39 更新）</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#eef2f5;color:#1c2733}
@@ -31,7 +31,7 @@ button.secondary{background:#e2e8f0;color:#1c2733}
 </style>
 </head>
 <body>
-<header><h1>📷 施工拍照管理</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:27 更新</div></header>
+<header><h1>📷 施工照片定位回傳管理</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:39 更新</div></header>
 <main>
   <section class="card" id="loginCard">
     <div>機關管理員登入（與缺失改善管理同一帳號）</div>
@@ -60,6 +60,15 @@ button.secondary{background:#e2e8f0;color:#1c2733}
     <div id="msg"></div>
   </section>
 
+  <section class="card" id="settingsCard" hidden>
+    <div><strong>定位精度設定</strong></div>
+    <label>定位精度上限（公尺）</label>
+    <input id="gpsAccuracyLimit" type="number" min="1" max="1000" step="1" value="20">
+    <div style="font-size:14px;color:#475569;margin-top:6px">工班定位誤差大於此值時不能拍照，畫面顯示「定位中…」；達標自動解鎖。預設 20 公尺。</div>
+    <button type="button" id="saveSettingsBtn">儲存設定</button>
+    <div id="settingsMsg" style="font-size:16px;margin-top:10px"></div>
+  </section>
+
   <div id="list"></div>
 </main>
 <script>
@@ -73,6 +82,7 @@ let accessToken=sessionStorage.getItem("cameraAdminToken")||"";
 function showLoggedIn(on){
   $("loginCard").hidden=on;
   $("filterCard").hidden=!on;
+  $("settingsCard").hidden=!on;
   if(!on)$("list").innerHTML="";
 }
 async function login(){
@@ -89,6 +99,7 @@ async function login(){
   accessToken=d.access_token;
   sessionStorage.setItem("cameraAdminToken",accessToken);
   showLoggedIn(true);
+  loadSettings();
   load();
 }
 async function adminApi(action,extra){
@@ -99,6 +110,37 @@ async function adminApi(action,extra){
   const d=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(d.error||("查詢失敗（"+r.status+"）"));e.status=r.status;throw e;}
   return d;
+}
+async function loadSettings(){
+  try{
+    const d=await adminApi("admin_settings_get");
+    const n=Number(d.gps_accuracy_limit_m);
+    if(isFinite(n)&&n>0)$("gpsAccuracyLimit").value=n;
+    $("settingsMsg").textContent=d.settings_ready===false
+      ?"⚠️ 設定表尚未建立，目前先用預設 20 公尺；請先執行 camera_settings.sql。"
+      :"";
+    $("settingsMsg").className=d.settings_ready===false?"err":"";
+  }catch(e){
+    $("settingsMsg").textContent="⚠️ 讀不到定位精度設定，先顯示預設 20 公尺。";
+    $("settingsMsg").className="err";
+  }
+}
+async function saveSettings(){
+  const n=Number($("gpsAccuracyLimit").value);
+  if(!isFinite(n)||n<1||n>1000){
+    $("settingsMsg").textContent="⚠️ 請填 1～1000 之間的公尺數。";
+    $("settingsMsg").className="err";return;
+  }
+  $("saveSettingsBtn").disabled=true;
+  try{
+    const d=await adminApi("admin_settings_set",{gps_accuracy_limit_m:n});
+    $("gpsAccuracyLimit").value=Number(d.gps_accuracy_limit_m)||n;
+    $("settingsMsg").textContent="✅ 已儲存：定位誤差超過 "+$("gpsAccuracyLimit").value+" 公尺不能拍照。";
+    $("settingsMsg").className="";
+  }catch(e){
+    $("settingsMsg").textContent="❌ 儲存失敗："+e.message;
+    $("settingsMsg").className="err";
+  }finally{$("saveSettingsBtn").disabled=false;}
 }
 function driveBadge(p){
   if(p.drive_status==="synced")return '<span class="badge b-ok">已存雲端硬碟</span>';
@@ -163,10 +205,11 @@ async function load(){
 }
 $("loginBtn").addEventListener("click",login);
 $("loadBtn").addEventListener("click",load);
+$("saveSettingsBtn").addEventListener("click",saveSettings);
 $("logoutBtn").addEventListener("click",()=>{
   accessToken="";sessionStorage.removeItem("cameraAdminToken");showLoggedIn(false);
 });
-if(accessToken){showLoggedIn(true);load();}
+if(accessToken){showLoggedIn(true);loadSettings();load();}
 </script>
 </body>
 </html>
