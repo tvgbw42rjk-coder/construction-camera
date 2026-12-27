@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 18:48 更新）</title>
+<title>施工照片定位回傳（2026/12/27 19:06 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -87,7 +87,7 @@ footer>*{pointer-events:auto}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
 @media (orientation:landscape){
-  #cam{width:min(100vw,133.333dvh);aspect-ratio:4/3}
+  #cam{height:100dvh;width:auto;max-width:100vw;aspect-ratio:4/3}
   #stageMsg{padding:70px 150px 70px 24px}
   #result{top:calc(92px + env(safe-area-inset-top));bottom:auto;max-width:56vw}
   #shutter{left:auto;right:calc(22px + env(safe-area-inset-right));top:50%;bottom:auto;transform:translateY(-50%)}
@@ -115,7 +115,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 18:48 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 19:06 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -690,7 +690,7 @@ async function refreshSavePending(){
   try{
     const all=await albumAll();
     if(all.length){
-      els.saveAllBtn.textContent="施工相片存到手機相簿（"+all.length+" 張）";
+      els.saveAllBtn.innerHTML="施工相片存到手機相簿（"+all.length+" 張）"+(IS_IOS?'<br><span style="font-size:13px">按完選「儲存影像」</span>':"");
       els.saveAllBtn.classList.add("show");
     }else{
       els.saveAllBtn.classList.remove("show");
@@ -1188,18 +1188,17 @@ function shouldShowInstallGuide(){
   return !BROWSER_GATE&&(IS_IOS||IS_ANDROID)&&!isStandalone();
 }
 function renderInstallSteps(showAndroidFallback){
-  const steps=IS_IOS?[
-    "按畫面下方「≡」選單",
-    "按「分享」",
-    "選單往下滑，按「加入主畫面」",
-    "按「新增」，桌面就出現圖示",
-  ]:[
-    "按右上角「⋮」",
-    "按「加到主畫面」",
-    "按「新增」，桌面就出現圖示",
-  ];
+  if(IS_ANDROID){
+    document.getElementById("installGuideTitle").innerHTML="先把施工拍照<br>App 裝到桌面";
+    document.getElementById("installGuideSub").innerHTML="安卓用 App 拍照，照片自動進相簿。<br>照下面步驟裝一次就好。";
+    els.installBtn.textContent="📲 下載施工拍照 App";
+    const steps=["按上面橘色按鈕下載","下載完按「開啟」或點下載檔案","按「安裝」（跳出允許就按允許）","回桌面點「施工拍照」圖示","第一次貼上這條連結、填姓名手機"];
+    els.installHint.innerHTML="<ol>"+steps.map(t=>"<li>"+t+"</li>").join("")+"</ol>";
+    els.installHint.hidden=false;return;
+  }
+  const steps=["按畫面下方「≡」選單","按「分享」","選單往下滑，按「加入主畫面」","按「新增」，桌面就出現圖示"];
   els.installHint.innerHTML="<ol>"+steps.map(t=>"<li>"+t+"</li>").join("")+"</ol>";
-  els.installHint.hidden=!(IS_IOS||showAndroidFallback);
+  els.installHint.hidden=!IS_IOS;
 }
 function maybeShowInstall(){
   if(!shouldShowInstallGuide()){
@@ -1223,6 +1222,7 @@ async function beginCameraFlow(){
   flushQueue(true);
 }
 els.installBtn.addEventListener("click",async()=>{
+  if(IS_ANDROID){const a=document.createElement("a");a.href="construction-camera.apk";a.download="施工拍照.apk";document.body.appendChild(a);a.click();a.remove();return;}
   if(IS_IOS&&navigator.share){
     try{await navigator.share({title:"施工照片定位回傳",url:location.href});}catch(e){}
     return;
@@ -1260,8 +1260,9 @@ function fitPreview(){
   const stage=document.getElementById("stage");
   if(stage){stage.style.position="absolute";stage.style.inset="0";stage.style.width="100%";stage.style.height="100%";}
   const landscape=window.innerWidth>=window.innerHeight;
-  els.video.style.width=landscape?"min(100vw,133.333dvh)":"min(100vw,75dvh)";
-  els.video.style.height="auto";
+  els.video.style.width=landscape?"auto":"min(100vw,75dvh)";
+  els.video.style.height=landscape?(window.innerHeight+"px"):"auto";
+  els.video.style.maxWidth="100vw";
   els.video.style.aspectRatio=landscape?"4/3":"3/4";
   els.video.style.objectFit="cover";
 }
