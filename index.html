@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 13:08 更新）</title>
+<title>施工拍照（2026/12/27 13:14 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -119,7 +119,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:08 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 13:14 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -1089,7 +1089,7 @@ els.shutter.addEventListener("click",shoot);
 
 // ===== 加到桌面：一顆大按鈕＋大字編號步驟 =====
 // 安卓：點按鈕直接跳系統安裝。蘋果：系統不給網頁直接加主畫面，
-// 步驟大字編號寫在橘色按鈕下面（真 Safari 短版、其他完整版）。
+// 步驟大字編號寫在橘色按鈕下面，一律完整版 5 步。
 function isStandalone(){
   return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 }
@@ -1098,26 +1098,13 @@ function maybeShowInstall(){
   renderInstallSteps();
 }
 // 工班要簡單化、步驟化（Max 2026-12-27）：加到桌面步驟直接大字編號
-// 寫在橘色按鈕下面，不用工班自己想。偵測到真 Safari 才顯示短版；
-// 其他蘋果瀏覽器（含偽裝成 Safari 的內建 WebView，閘門攔不到的那種）
-// 顯示完整版，含「在 Safari 中打開」那一步。已加桌面 standalone 不顯示。
-// 真 Safari 訊號：UA 有 Version/…Safari/、vendor 是 Apple、
-// navigator.standalone 是 boolean（內建 WebView 通常沒有這個屬性）。
-function isRealSafari(){
-  if(!IS_IOS||BROWSER_GATE)return false;
-  const ua=navigator.userAgent||"";
-  return /Version\/[\d.]+.*Safari\//.test(ua)&&
-    !/(CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|Line\/|FBAN|FBAV|Instagram|MicroMessenger|GSA\/)/.test(ua)&&
-    /^Apple/.test(navigator.vendor||"")&&
-    typeof navigator.standalone==="boolean";
-}
+// 寫在橘色按鈕下面，不用工班自己想。蘋果非 standalone 一律完整版
+// 5 步，不再分真 Safari 短版——偵測會在內建瀏覽器誤判（Max 截圖
+// 步驟 2 錯顯示「加入主畫面」），寧可多兩步也不能少關鍵那步。
+// 已加桌面 standalone 不顯示。
 function renderInstallSteps(){
   if(!IS_IOS||BROWSER_GATE||isStandalone())return;
-  const steps=isRealSafari()?[
-    "按上面橘色按鈕",
-    "選單往下滑，按「加入主畫面」",
-    "按「新增」，桌面就出現圖示",
-  ]:[
+  const steps=[
     "按上面橘色按鈕",
     "選單往下滑，按「在 Safari 中打開」",
     "按分享圖示（方框加向上箭頭）",
