@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 22:35 更新）</title>
+<title>施工照片定位回傳（2026/12/27 23:08 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -42,17 +42,19 @@ body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;backgro
    直拿 3:4 大框、橫拿 4:3 大框，框外黑底放控制。
    上方一行半透明廠商＋GPS，快門在拇指邊（直拿下中、橫拿右中），
    存相簿小膠囊左下。 */
-header{position:absolute;top:0;left:0;z-index:3;display:flex;align-items:center;gap:8px;max-width:26vw;background:rgba(11,21,32,.55);border-radius:0 0 14px 0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;line-height:20px;white-space:nowrap}
+#uiLayer{position:fixed;inset:0;z-index:3;pointer-events:none}
+#uiLayer>*{pointer-events:auto}
+header{position:absolute;top:0;left:0;z-index:3;display:flex;align-items:center;gap:8px;max-width:26%;background:rgba(11,21,32,.55);border-radius:0 0 14px 0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;line-height:20px;white-space:nowrap}
 header h1{display:none}
 header .stamp{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(4px + env(safe-area-inset-bottom));font-size:10px;opacity:.65;text-shadow:0 1px 4px #000;pointer-events:none}
 #vendorLabel{font-size:14px;font-weight:700}
 #pendingBadge{position:absolute;top:calc(100% + 6px);left:0;font-size:14px;font-weight:700;background:#f59e0b;color:#1c2733;border-radius:999px;padding:4px 12px;display:none}
-#gpsBar{position:absolute;top:0;left:88px;right:0;z-index:3;background:rgba(11,21,32,.55);border-radius:0 0 0 14px;padding:calc(6px + env(safe-area-inset-top)) 6px 6px 8px;font-size:min(12px,3.05vw);line-height:20px;text-align:left;white-space:nowrap;overflow:hidden}
+#gpsBar{position:absolute;top:0;left:88px;right:0;z-index:3;background:rgba(11,21,32,.55);border-radius:0 0 0 14px;padding:calc(6px + env(safe-area-inset-top)) 6px 6px 8px;font-size:12px;line-height:20px;text-align:left;white-space:nowrap;overflow:hidden}
 #gpsBar .warn{color:#fbbf24;font-weight:700}
 #gpsLock{position:absolute;left:50%;top:calc(48px + env(safe-area-inset-top));transform:translateX(-50%);z-index:4;max-width:92vw;padding:6px 16px;border-radius:999px;background:rgba(11,21,32,.72);color:#fbbf24;font-size:18px;font-weight:800;line-height:1.35;text-align:center;white-space:nowrap;pointer-events:none}
 #gpsLock[hidden]{display:none}
 #installBar{flex:0 0 auto;background:transparent;padding:8px 14px 2px;display:none;text-align:center;position:relative;z-index:3}
-body.install-guide #gpsBar,body.install-guide #stage,body.install-guide footer{display:none}
+body.install-guide #uiLayer,body.install-guide #gpsBar,body.install-guide #stage,body.install-guide footer{display:none}
 body.install-guide #installBar{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:auto;padding:24px 22px calc(24px + env(safe-area-inset-bottom));background:#0b1520}
 #installGuideTitle{font-size:30px;font-weight:800;line-height:1.4}
 #installGuideSub{font-size:19px;line-height:1.6;color:#dbeafe}
@@ -89,12 +91,11 @@ footer>*{pointer-events:auto}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
 @media (orientation:landscape){
+  /* 橫拿：預覽橫式 4:3；文字/按鈕不跟著轉，整層 UI 反向轉回直式位置（原廠式） */
   #cam{height:100dvh;width:auto;max-width:100vw;aspect-ratio:4/3}
   #stageMsg{padding:70px 150px 70px 24px}
-  #result{top:calc(92px + env(safe-area-inset-top));bottom:auto;max-width:56vw}
-  #shutter{left:auto;right:calc(22px + env(safe-area-inset-right));top:50%;bottom:auto;transform:translateY(-50%)}
-  #shutter:active:not(:disabled){transform:translateY(-50%) scale(.96)}
-  #saveAllBtn{left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));max-width:42vw;padding:8px 14px;font-size:16px}
+  #uiLayer{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(-90deg)}
+  body.rot270 #uiLayer{transform:translate(-50%,-50%) rotate(90deg)}
 }
 #browserGate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(40px + env(safe-area-inset-top)) 28px calc(40px + env(safe-area-inset-bottom));background:#0b1520;z-index:10;text-align:center}
 #browserGate[hidden]{display:none}
@@ -103,16 +104,25 @@ footer>*{pointer-events:auto}
 #gateOpenBtn{display:block;width:100%;max-width:420px;padding:20px;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:26px;font-weight:800;text-decoration:none}
 #gateCopyBtn{width:100%;max-width:420px;padding:16px;border:2px solid #f59e0b;border-radius:14px;background:transparent;color:#fbbf24;font-size:21px;font-weight:800;cursor:pointer}
 #gateMsg{font-size:17px;font-weight:700;color:#4ade80;min-height:24px}
-body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,body.gated footer{display:none}
+body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,body.gated footer{display:none}
 </style>
 </head>
 <body>
+<div id="uiLayer">
 <header>
-  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 22:35 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 23:08 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
 <div id="gpsBar">📍 定位中…請稍等</div>
+<div id="gpsLock" hidden>定位中…</div>
+<footer>
+  <div id="result" aria-live="polite"></div>
+  <button type="button" id="saveAllBtn">施工相片存到手機相簿</button>
+  <button type="button" id="shutter" disabled>拍照</button>
+  <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
+</footer>
+</div>
 <div id="installBar">
   <div id="installGuideTitle">先把施工拍照<br>加到桌面</div>
   <div id="installGuideSub">加好後，之後點桌面圖示<br>就能直接拍照。</div>
@@ -122,7 +132,6 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
   <div id="installArrow" aria-hidden="true">按這裡<span class="arrow">↓</span></div>
 </div>
 <div id="stage">
-  <div id="gpsLock" hidden>定位中…</div>
   <video id="cam" autoplay playsinline muted></video>
   <div id="stageMsg">
     <div class="big" id="stageTitle">相機開啟中…</div>
@@ -137,12 +146,6 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
   <button type="button" id="gateCopyBtn">複製連結</button>
   <div id="gateMsg" aria-live="polite"></div>
 </div>
-<footer>
-  <div id="result" aria-live="polite"></div>
-  <button type="button" id="saveAllBtn">施工相片存到手機相簿</button>
-  <button type="button" id="shutter" disabled>拍照</button>
-  <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
-</footer>
 <script>
 "use strict";
 const SUPABASE_URL="https://djzubrofvczmzixsyuig.supabase.co";
@@ -1188,6 +1191,8 @@ window.addEventListener("appinstalled",()=>{
 // 回前景/轉向/尺寸變化時重套實際 innerHeight；畫面框跟著拿法：
 // 直拿 3:4 大框、橫拿 4:3 大框，框外黑底（原廠式，不強制方向）。
 function fitPreview(){
+  try{const a=(screen.orientation&&screen.orientation.angle)||0;
+    document.body.classList.toggle("rot270",a===270);}catch(e){}
   const h=window.innerHeight;
   if(h>0)document.body.style.height=h+"px";
   const stage=document.getElementById("stage");
