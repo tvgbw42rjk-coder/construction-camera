@@ -249,6 +249,7 @@ async function handleRequest(
 
   // ===== 管理端（機關管理員登入 JWT）=====
   if (action === "admin_list" || action === "admin_drive_sync" ||
+      action === "admin_delete" ||
       action === "admin_settings_get" || action === "admin_settings_set") {
     const auth = req.headers.get("Authorization") ?? "";
     const jwt = auth.replace(/^Bearer\s+/i, "");
@@ -301,6 +302,34 @@ async function handleRequest(
       }
       if (status === "failed") return json({ error: "同步失敗，請稍後再試" }, 502);
       return json({ ok: true, drive_status: status });
+    }
+
+    if (action === "admin_delete") {
+      const id = String(body.id ?? "");
+      if (!id) return json({ error: "缺少照片編號" }, 400);
+      const { data: row, error: rowErr } = await sb.from("construction_photos")
+        .select("*").eq("id", id).maybeSingle();
+      if (rowErr) {
+        logServerError(action, rowErr.message);
+        return json({ error: "server: " + rowErr.message }, 500);
+      }
+      if (!row) return json({ error: "找不到這張照片" }, 404);
+      const paths = [row.storage_path, row.thumb_path].filter(Boolean);
+      if (paths.length) {
+        const { error: rmErr } = await sb.storage.from(BUCKET).remove(paths);
+        if (rmErr) {
+          logServerError(action, rmErr.message);
+          return json({ error: "刪除檔案失敗：" + rmErr.message }, 500);
+        }
+      }
+      const { error: delErr } = await sb.from("construction_photos")
+        .delete().eq("id", id);
+      if (delErr) {
+        logServerError(action, delErr.message);
+        return json({ error: "刪除記錄失敗：" + delErr.message }, 500);
+      }
+      // 注意：已同步到 Google Drive 的副本不會跟著刪，需到 Drive 手動刪。
+      return json({ ok: true, drive_file_kept: row.drive_status === "synced" });
     }
 
     // admin_list：依廠商／日期篩選（分類只有這兩層）
