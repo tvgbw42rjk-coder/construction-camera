@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 16:38 更新）</title>
+<title>施工照片定位回傳（2026/12/27 16:42 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -64,10 +64,10 @@ body.ios.install-guide #installBar{padding-bottom:calc(130px + env(safe-area-ins
 body.ios.install-guide #installArrow{display:block}
 @keyframes installArrowBounce{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,16px)}}
 #stage{position:absolute;inset:0;height:100vh;height:100dvh;background:#000;z-index:1}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cam{position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block}
 /* 蘋果直拿：預覽永遠是橫式框（全寬、4:3），不強制佔 2/3 螢幕，
    object-fit:contain 完整顯示不裁切；控制列在預覽下方。 */
-body.ios #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;width:100%;height:auto}
+body.ios #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;min-width:0;width:100%;height:auto;overflow:hidden}
 body.ios #stageMsg{padding:18px 24px}
 /* 安卓：stage 佔滿 header/gps 與 footer 之間，說明在上、紅色快門在 footer 下方，不重疊 */
 body.android #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;width:100%;height:auto}
@@ -137,7 +137,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:38 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:42 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -1237,6 +1237,20 @@ window.addEventListener("appinstalled",()=>{
   els.installHint.hidden=false;
 });
 
+// 蘋果滑開再開：standalone 視窗高度可能停在舊值，預覽縮小留黑邊。
+// 回前景/轉向/尺寸變化時重套實際 innerHeight，stage 與 video 撐滿 flex 區。
+function fitPreview(){
+  if(!IS_IOS)return;
+  const h=window.innerHeight;
+  if(h>0)document.body.style.height=h+"px";
+  const stage=document.getElementById("stage");
+  if(stage){stage.style.width="100%";stage.style.flex="1 1 auto";stage.style.minHeight="0";}
+  els.video.style.width="100%";els.video.style.height="100%";
+  els.video.style.objectFit="contain";
+}
+window.addEventListener("resize",fitPreview);
+window.addEventListener("orientationchange",()=>setTimeout(fitPreview,120));
+els.video.addEventListener("loadedmetadata",fitPreview);
 let platformStarted=false;
 async function startPlatform(){
   if(platformStarted){
@@ -1259,19 +1273,19 @@ async function startPlatform(){
 window.addEventListener("online",()=>{if(!BROWSER_GATE)flushQueue(true);});
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&!BROWSER_GATE){
-    ensureCameraAlive("visibility-visible");
+    fitPreview();ensureCameraAlive("visibility-visible");
     refreshGpsThreshold();
     flushQueue(true);
   }
 });
 window.addEventListener("pageshow",()=>{
   if(BROWSER_GATE)return;
-  ensureCameraAlive("pageshow");
+  fitPreview();ensureCameraAlive("pageshow");
   refreshGpsThreshold();
   flushQueue(true);
 });
 window.addEventListener("focus",()=>{
-  ensureCameraAlive("focus");
+  fitPreview();ensureCameraAlive("focus");
 });
 setInterval(()=>{if(!BROWSER_GATE)flushQueue(false);},30000);
 if("serviceWorker" in navigator){
@@ -1279,7 +1293,7 @@ if("serviceWorker" in navigator){
 }
 (async function init(){
   if(BROWSER_GATE)return; // 錯誤瀏覽器只顯示跳轉按鈕，不開相機/定位/身分表單
-  renderGps();
+  fitPreview();renderGps();
   await refreshPending();
   await refreshSavePending(); // 蘋果誤關重開：待存張數與按鈕立刻回來
   const ok=await verifyVendor();
