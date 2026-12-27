@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 15:58 更新）</title>
+<title>施工照片定位回傳（2026/12/27 16:22 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -57,6 +57,12 @@ body.install-guide #installBar{flex:1 1 auto;display:flex;flex-direction:column;
 #installHint ol{margin:0;padding-left:30px}
 #installHint li{margin:5px 0}
 #installHint li::marker{color:#fbbf24;font-weight:800}
+body.ios.install-guide #installBtn{display:none}
+body.ios.install-guide #installBar{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+#installArrow{display:none;position:fixed;left:28%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;text-align:center;color:#fbbf24;font-size:34px;font-weight:800;line-height:1.15;text-shadow:0 2px 8px #000;pointer-events:none;animation:installArrowBounce 1s ease-in-out infinite}
+#installArrow .arrow{display:block;font-size:64px;line-height:1}
+body.ios.install-guide #installArrow{display:block}
+@keyframes installArrowBounce{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,16px)}}
 #stage{position:absolute;inset:0;height:100vh;height:100dvh;background:#000;z-index:1}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 /* 蘋果直拿：預覽永遠是橫式框（全寬、4:3），不強制佔 2/3 螢幕，
@@ -73,7 +79,7 @@ body.ios footer{margin-top:0}
   body.ios #installBar{position:absolute;top:calc(74px + env(safe-area-inset-top));left:10px;width:250px;padding:0;text-align:left}
   body.ios #installBtn{width:100%;padding:8px 10px;font-size:16px;border-radius:10px}
   body.ios.install-guide #installBar{position:relative;top:auto;left:auto;width:auto;padding:18px 22px calc(18px + env(safe-area-inset-bottom));text-align:center}
-  body.ios.install-guide #installBtn{width:100%;max-width:520px;padding:12px 16px;font-size:21px}
+  body.ios.install-guide #installBtn{display:none}
   body.ios #installHint{font-size:14px;padding:7px 10px}
   body.ios #installHint ol{padding-left:24px}
   body.ios #installHint li{margin:3px 0}
@@ -127,7 +133,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 15:58 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:22 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -137,6 +143,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
   <div id="installGuideSub">加好後，之後點桌面圖示<br>就能直接拍照。</div>
   <button type="button" id="installBtn">📲 施工拍照 App 加到桌面</button>
   <div id="installHint" hidden></div>
+  <div id="installArrow" aria-hidden="true">按這裡<span class="arrow">↓</span></div>
 </div>
 <div id="stage">
   <div id="gpsLock" hidden>定位中…</div>
@@ -1136,7 +1143,7 @@ els.shutter.addEventListener("click",shoot);
 // ===== 加到桌面自動分流導引（Max 2026-12-27）=====
 // 同一個廠商網址自動偵測系統：非 standalone 第一個畫面只做加到桌面導引，
 // 不先開相機，避免工班分心或卡在拍照頁。安卓一顆大按鈕跳系統確認，
-// 沒有系統提示時顯示 Chrome 編號步驟；蘋果橘色按鈕按了直接跳分享選單＋3 步。
+// 沒有系統提示時顯示 Chrome 編號步驟；蘋果箭頭指向 Safari 下方「≡」＋4 步（網頁叫不出 Safari 選單）。
 // 已用桌面圖示開啟（standalone）直接進拍照，不顯示導引；不提供先直接拍照。
 function isStandalone(){
   return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
@@ -1148,7 +1155,8 @@ function shouldShowInstallGuide(){
 }
 function renderInstallSteps(showAndroidFallback){
   const steps=IS_IOS?[
-    "按上面橘色按鈕",
+    "按畫面下方「≡」選單",
+    "按「分享」",
     "選單往下滑，按「加入主畫面」",
     "按「新增」，桌面就出現圖示",
   ]:[
