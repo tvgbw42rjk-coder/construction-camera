@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 12:29 更新）</title>
+<title>施工拍照（2026/12/27 12:37 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -52,7 +52,7 @@ header h1{font-size:18px;margin:0;white-space:nowrap}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 /* 蘋果直拿：預覽永遠是橫式框（全寬、4:3），不強制佔 2/3 螢幕，
    object-fit:contain 完整顯示不裁切；控制列在預覽下方。 */
-body.ios #stage{position:relative;inset:auto;flex:0 0 auto;width:100%;height:auto;aspect-ratio:4/3}
+body.ios #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;width:100%;height:auto}
 body.ios #stageMsg{padding:18px 24px}
 body.ios footer{margin-top:0}
 /* 蘋果橫拿：預覽填滿螢幕，快門右側中間、狀態上方、
@@ -78,18 +78,18 @@ body.ios footer{margin-top:0}
 #stageMsg[hidden]{display:none}
 #stageMsg .big{font-size:24px;font-weight:700}
 #stageMsg button{font-size:19px;font-weight:700;padding:14px 28px;border:0;border-radius:12px;background:#f59e0b;color:#1c2733}
-footer{flex:0 0 auto;margin-top:auto;background:linear-gradient(transparent,rgba(11,21,32,.88) 30%);padding:18px 14px calc(8px + env(safe-area-inset-bottom));text-align:center;position:relative;z-index:3}
-#result{font-size:14px;min-height:24px;margin-bottom:6px;font-weight:700;text-shadow:0 1px 4px #000}
+footer{flex:0 0 auto;margin-top:0;background:linear-gradient(transparent,rgba(11,21,32,.88) 30%);padding:8px 14px calc(6px + env(safe-area-inset-bottom));text-align:center;position:relative;z-index:3}
+#result{font-size:14px;min-height:18px;margin-bottom:2px;font-weight:700;text-shadow:0 1px 4px #000}
 #result.ok{color:#4ade80}#result.wait{color:#fbbf24}#result.err{color:#f87171}
-#shutter{width:104px;height:104px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer}
+#shutter{width:96px;height:96px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer}
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
 #shutter:active:not(:disabled){transform:scale(.96)}
-.hint{font-size:13px;color:#e2e8f0;margin-top:5px;text-shadow:0 1px 4px #000}
+.hint{font-size:13px;color:#e2e8f0;margin-top:3px;text-shadow:0 1px 4px #000}
 #androidStage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:150px 28px 210px;overflow:auto;text-align:center;background:#10283f}
 #androidStage[hidden]{display:none}
 #androidStage .big{font-size:28px;font-weight:800;line-height:1.5}
 #androidStage .sub{font-size:18px;line-height:1.7;color:#dbeafe}
-#saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 8px;padding:13px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+#saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 6px;padding:10px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
 #identityForm{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 28px;overflow:auto;background:rgba(11,21,32,.97);z-index:5;text-align:center}
@@ -105,7 +105,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:29 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:37 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -139,7 +139,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </div>
 <footer>
   <div id="result" aria-live="polite"></div>
-  <button type="button" id="saveAllBtn">存全部到相簿</button>
+  <button type="button" id="saveAllBtn">相片存到相簿</button>
   <button type="button" id="shutter" disabled>拍照</button>
   <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
 </footer>
@@ -232,7 +232,7 @@ els.identityConfirm.addEventListener("click",()=>{
 // 鎖定流程（Max 2026-12-27 定案），依平台自動分流，工班不用選：
 // 安卓：大按鈕開原生相機（input capture），原檔自動進手機相簿，
 //       回到頁面自動上傳原檔（含 EXIF），工班只負責拍。
-// 蘋果：頁面內相機連拍，每張自動上傳；拍完按一次「存全部到相簿」，
+// 蘋果：頁面內相機連拍，每張自動上傳；拍完按一次「相片存到相簿」，
 //       一次把本批照片存進相簿，再 LINE 回辦公室。
 //       待存照片存 IndexedDB，誤關重開仍在，分享完成才清除。
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
@@ -567,7 +567,7 @@ async function refreshSavePending(){
   try{
     const all=await albumAll();
     if(all.length){
-      els.saveAllBtn.textContent="存全部到相簿（"+all.length+" 張）";
+      els.saveAllBtn.textContent="相片存到相簿（"+all.length+" 張）";
       els.saveAllBtn.classList.add("show");
     }else{
       els.saveAllBtn.classList.remove("show");
