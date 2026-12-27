@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 00:49 更新）</title>
+<title>施工照片定位回傳（2026/12/28 00:53 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -46,7 +46,7 @@ body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;backgro
 #uiLayer>*{pointer-events:auto}
 header{position:absolute;top:0;left:0;z-index:3;display:flex;align-items:center;gap:8px;max-width:26%;background:rgba(11,21,32,.55);border-radius:0 0 14px 0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;line-height:20px;white-space:nowrap}
 header h1{display:none}
-#versionStamp{position:absolute;right:calc(8px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));z-index:6;padding:2px 8px;border-radius:999px;background:rgba(11,21,32,.72);color:#fff;font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
+#versionStamp{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));z-index:9999;padding:3px 10px;border-radius:999px;background:rgba(11,21,32,.85);color:#fff;font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
 #vendorLabel{font-size:14px;font-weight:700}
 #pendingBadge{position:absolute;top:calc(100% + 6px);left:0;font-size:14px;font-weight:700;background:#f59e0b;color:#1c2733;border-radius:999px;padding:4px 12px;display:none}
 #gpsBar{position:absolute;top:0;left:88px;right:0;z-index:3;background:rgba(11,21,32,.55);border-radius:0 0 0 14px;padding:calc(6px + env(safe-area-inset-top)) 6px 6px 8px;font-size:12px;line-height:20px;text-align:left;white-space:nowrap;overflow:hidden}
@@ -136,7 +136,6 @@ body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,
   <button type="button" id="shutter" disabled>拍照</button>
   <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
 </footer>
-<div id="versionStamp">2026/12/28 00:49 更新</div>
 </div>
 <div id="installBar">
   <div id="installGuideTitle">先把施工拍照<br>加到桌面</div>
@@ -1326,5 +1325,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
+<div id="versionStamp">2026/12/28 00:53 更新</div>
 </body>
 </html>
