@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 23:08 更新）</title>
+<title>施工照片定位回傳（2026/12/28 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -94,9 +94,14 @@ footer>*{pointer-events:auto}
   /* 橫拿：預覽橫式 4:3；文字/按鈕不跟著轉，整層 UI 反向轉回直式位置（原廠式） */
   #cam{height:100dvh;width:auto;max-width:100vw;aspect-ratio:4/3}
   #stageMsg{padding:70px 150px 70px 24px}
+  #shutter{transform:translateX(-50%) rotate(90deg)!important}
+  body.rot270 #shutter{transform:translateX(-50%) rotate(-90deg)!important}
   #uiLayer{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(-90deg)}
   body.rot270 #uiLayer{transform:translate(-50%,-50%) rotate(90deg)}
 }
+/* 直向鎖定時橫拿：版面不動，只轉快門文字（原廠式） */
+body.hold-left #shutter{transform:translateX(-50%) rotate(90deg)!important}
+body.hold-right #shutter{transform:translateX(-50%) rotate(-90deg)!important}
 #browserGate{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(40px + env(safe-area-inset-top)) 28px calc(40px + env(safe-area-inset-bottom));background:#0b1520;z-index:10;text-align:center}
 #browserGate[hidden]{display:none}
 #browserGate .big{font-size:28px;font-weight:800;line-height:1.5}
@@ -110,7 +115,7 @@ body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,
 <body>
 <div id="uiLayer">
 <header>
-  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 23:08 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/28 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -1047,6 +1052,32 @@ async function makeThumb(blob){
 }
 // --- 雙平台：頁面內相機連拍，每張寫入 EXIF 後自動上傳＋進待存相簿佇列 ---
 let shooting=false;
+// ===== 蘋果直向鎖定時，用重力感測判斷橫拿（90=頂端朝左，-90=頂端朝右）=====
+let holdTilt=0,motionAsked=false;
+function applyHold(){
+  const t=window.innerWidth<window.innerHeight?holdTilt:0;
+  document.body.classList.toggle("hold-left",t===90);
+  document.body.classList.toggle("hold-right",t===-90);
+}
+function onMotion(e){
+  const g=e.accelerationIncludingGravity;
+  if(!g||g.x==null||g.y==null)return;
+  const ax=Math.abs(g.x),ay=Math.abs(g.y);
+  let t=holdTilt; // 手機平放時沿用上一個方向
+  if(ax>6&&ax>ay+2)t=g.x<0?90:-90; // iOS 的正負號與安卓相反
+  else if(ay>6&&ay>ax+2)t=0;
+  if(t!==holdTilt){holdTilt=t;applyHold();}
+}
+function askMotion(){
+  if(!IS_IOS||motionAsked||!window.DeviceMotionEvent)return;
+  motionAsked=true;
+  const listen=()=>window.addEventListener("devicemotion",onMotion);
+  if(typeof DeviceMotionEvent.requestPermission!=="function"){listen();return;}
+  DeviceMotionEvent.requestPermission().then(r=>{if(r==="granted")listen();})
+    .catch(()=>{motionAsked=false;});
+}
+document.addEventListener("click",askMotion,true);
+window.addEventListener("resize",applyHold);
 async function shoot(){
   if(tokenInvalid)return;
   if(!gpsAccuracyOk()){renderGps();return;} // 精度未達標絕不擷取
@@ -1071,15 +1102,21 @@ async function shoot(){
   shooting=true;updateShutter();
   try{
     // 成果比例跟著拿法：直拿 3:4、橫拿 4:3，中央裁切與預覽框所見一致。
-    const landscape=window.innerWidth>=window.innerHeight;
-    const targetRatio=landscape?4/3:3/4;
+    const pageLandscape=window.innerWidth>=window.innerHeight;
     const sw=v.videoWidth,sh=v.videoHeight;
+    const tilt=pageLandscape?0:holdTilt;
+    const turn=sw<sh?tilt:0; // 畫面本身已是橫的就不再轉
+    const targetRatio=(pageLandscape||(tilt&&!turn))?4/3:3/4;
     let cw=sw,ch=Math.round(sw/targetRatio);
     if(ch>sh){ch=sh;cw=Math.round(sh*targetRatio);}
     const sx=Math.round((sw-cw)/2),sy=Math.round((sh-ch)/2);
-    const w=cw,h=ch;
+    const w=turn?ch:cw,h=turn?cw:ch;
     const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
-    canvas.getContext("2d").drawImage(v,sx,sy,cw,ch,0,0,w,h);
+    const ctx=canvas.getContext("2d");
+    if(turn){
+      ctx.translate(w/2,h/2);ctx.rotate(-turn*Math.PI/180);
+      ctx.drawImage(v,sx,sy,cw,ch,-cw/2,-ch/2,cw,ch);
+    }else ctx.drawImage(v,sx,sy,cw,ch,0,0,w,h);
     const rawBlob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.92));
     if(!rawBlob)throw new Error("拍照失敗，請再拍一次");
     const thumbBase64=null; // 縮圖延到背景上傳時產生，不擋連拍
