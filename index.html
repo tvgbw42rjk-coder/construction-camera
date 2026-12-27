@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 12:24 更新）</title>
+<title>施工拍照（2026/12/27 12:29 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -72,7 +72,6 @@ body.ios footer{margin-top:0}
   body.ios #shutter:active:not(:disabled){transform:translateY(-50%) scale(.96)}
   body.ios #saveAllBtn{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:14px;width:auto;max-width:42vw;margin:0}
   body.ios .hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);max-width:48vw;margin:0}
-  body.ios #editIdentityBtn{position:absolute;right:14px;bottom:8px}
   body.ios #stageMsg{padding:90px 180px 70px 24px}
 }
 #stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:150px 24px 210px;overflow:auto;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
@@ -101,14 +100,12 @@ footer{flex:0 0 auto;margin-top:auto;background:linear-gradient(transparent,rgba
 #identityForm input{width:100%;max-width:420px;font-size:24px;padding:16px;border:0;border-radius:12px;text-align:center}
 #identityError{color:#f87171;font-size:18px;font-weight:700;min-height:24px}
 #identityConfirm{width:100%;max-width:420px;padding:18px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:24px;font-weight:800;cursor:pointer}
-#identityCancel{background:transparent;border:0;color:#cbd5e1;font-size:16px;padding:8px;cursor:pointer}
 body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden])) #installBar{display:none}
-#editIdentityBtn{background:transparent;border:0;color:#94a3b8;font-size:13px;padding:4px 8px;cursor:pointer;text-decoration:underline}
 </style>
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:24 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:29 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -138,7 +135,6 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
     <input id="identityPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" placeholder="09xx-xxx-xxx">
     <div id="identityError" aria-live="polite"></div>
     <button type="button" id="identityConfirm">確定，開始拍照</button>
-    <button type="button" id="identityCancel" hidden>取消</button>
   </div>
 </div>
 <footer>
@@ -146,7 +142,6 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
   <button type="button" id="saveAllBtn">存全部到相簿</button>
   <button type="button" id="shutter" disabled>拍照</button>
   <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
-  <button type="button" id="editIdentityBtn" hidden>修改姓名／手機</button>
 </footer>
 <script>
 "use strict";
@@ -161,8 +156,7 @@ const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
   picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
   identityForm:$("identityForm"),identityName:$("identityName"),
   identityPhone:$("identityPhone"),identityError:$("identityError"),
-  identityConfirm:$("identityConfirm"),identityCancel:$("identityCancel"),
-  editIdentityBtn:$("editIdentityBtn")};
+  identityConfirm:$("identityConfirm")};
 
 // ===== 廠商身分（連結 token；桌面圖示 start_url 帶 token）=====
 function getCookieToken(){const m=document.cookie.match(/(?:^|;\s*)cameraVendorToken=([^;]*)/);return m?decodeURIComponent(m[1]):"";}
@@ -188,7 +182,7 @@ if(vendorToken&&window.__applyVendorManifest)window.__applyVendorManifest(vendor
 // 注意：iPhone Safari 與主畫面圖示儲存空間分開，若在 Safari 填過、
 // 點圖示後表單再出現一次是正常的，在圖示裡再填一次即可（領班協助）。
 // 手機號碼是個人資料：只送後端索引供機關管理頁顯示，不寫 console、
-// 不顯示在工班畫面（本人填寫/修改時除外）。
+// 不顯示在工班畫面（本人第一次填寫時除外）。
 function validateIdentity(nameRaw,phoneRaw){
   const name=String(nameRaw||"").replace(/[\u0000-\u001f\u007f]/g,"").trim();
   const phone=String(phoneRaw||"").replace(/[\s-]/g,"");
@@ -217,13 +211,10 @@ function saveIdentity(id){
     "; max-age="+(365*24*3600)+"; path=/; SameSite=Lax";}catch(e){}
 }
 let photographer=loadIdentity();
-let identityEditing=false;
-function showIdentityForm(editing){
-  identityEditing=!!editing;
+function showIdentityForm(){
   els.identityName.value=photographer?photographer.name:"";
   els.identityPhone.value=photographer?photographer.phone:"";
   els.identityError.textContent="";
-  els.identityCancel.hidden=!editing;
   els.identityForm.hidden=false;
   els.shutter.disabled=true;
 }
@@ -233,16 +224,10 @@ els.identityConfirm.addEventListener("click",()=>{
   if(v.error){els.identityError.textContent="⚠️ "+v.error;return;}
   photographer=v;saveIdentity(v);
   hideIdentityForm();
-  els.editIdentityBtn.hidden=false;
   setResult("✅ 已記住，之後不用再填","ok");
-  startPlatform(); // 填完才開相機；修改身分時相機已開，startPlatform 會直接恢復快門
+  startPlatform(); // 填完才開相機
   flushQueue(true); // 補傳先前佇列（帶剛填的身分）
 });
-els.identityCancel.addEventListener("click",()=>{
-  hideIdentityForm();
-  if(photographer&&!tokenInvalid)els.shutter.disabled=!IS_IOS?false:!cameraReady;
-});
-els.editIdentityBtn.addEventListener("click",()=>showIdentityForm(true));
 
 // 鎖定流程（Max 2026-12-27 定案），依平台自動分流，工班不用選：
 // 安卓：大按鈕開原生相機（input capture），原檔自動進手機相簿，
@@ -1105,10 +1090,9 @@ if("serviceWorker" in navigator){
   startGps();
   if(!photographer){
     // 第一次使用：先填姓名＋手機一次，填完才開相機。
-    showIdentityForm(false);
+    showIdentityForm();
   }else{
-    els.editIdentityBtn.hidden=false;
-    await startPlatform();
+      await startPlatform();
   }
   flushQueue(true);
 })();
