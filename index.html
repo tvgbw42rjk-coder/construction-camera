@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 16:33 更新）</title>
+<title>施工照片定位回傳（2026/12/27 16:38 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -69,6 +69,10 @@ body.ios.install-guide #installArrow{display:block}
    object-fit:contain 完整顯示不裁切；控制列在預覽下方。 */
 body.ios #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;width:100%;height:auto}
 body.ios #stageMsg{padding:18px 24px}
+/* 安卓：stage 佔滿 header/gps 與 footer 之間，說明在上、紅色快門在 footer 下方，不重疊 */
+body.android #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;width:100%;height:auto}
+body.android #androidStage{padding:24px 28px}
+body.android #stageMsg{padding:24px}
 body.ios footer{margin-top:0}
 /* 蘋果橫拿：預覽填滿螢幕，快門右側中間、狀態上方、
    存全部左下、加到桌面縮小靠左上。 */
@@ -133,7 +137,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:33 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:38 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
