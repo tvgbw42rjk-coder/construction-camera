@@ -33,13 +33,15 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 17:34 更新）</title>
+<title>施工照片定位回傳（2026/12/27 18:28 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
 body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#0b1520;color:#fff;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;position:relative}
-/* 統一拍攝介面（直橫同一套）：預覽全螢幕，上方一行半透明廠商＋GPS，
-   快門在拇指邊（直拿下中、橫拿右中），存相簿小膠囊左下。 */
+/* 原廠式拍攝介面：不強制方向、不鎖快門；畫面框跟著拿法，
+   直拿 3:4 大框、橫拿 4:3 大框，框外黑底放控制。
+   上方一行半透明廠商＋GPS，快門在拇指邊（直拿下中、橫拿右中），
+   存相簿小膠囊左下。 */
 header{position:absolute;top:0;left:0;z-index:3;display:flex;align-items:center;gap:8px;max-width:40vw;background:rgba(11,21,32,.55);border-radius:0 0 14px 0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;line-height:20px;white-space:nowrap}
 header h1{display:none}
 header .stamp{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(4px + env(safe-area-inset-bottom));font-size:10px;opacity:.65;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -67,7 +69,7 @@ body.ios.install-guide #installBar{padding-bottom:calc(130px + env(safe-area-ins
 body.ios.install-guide #installArrow{display:block}
 @keyframes installArrowBounce{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,16px)}}
 #stage{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;background:#000;z-index:1;overflow:hidden}
-#cam{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,133.333dvh);aspect-ratio:4/3;object-fit:cover;display:block;background:#000}
+#cam{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,75dvh);aspect-ratio:3/4;object-fit:cover;display:block;background:#000}
 #stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:90px 24px 150px;overflow:auto;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
 #stageMsg[hidden]{display:none}
 #stageMsg .big{font-size:24px;font-weight:700}
@@ -85,6 +87,7 @@ footer>*{pointer-events:auto}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
 @media (orientation:landscape){
+  #cam{width:min(100vw,133.333dvh);aspect-ratio:4/3}
   #stageMsg{padding:70px 150px 70px 24px}
   #result{top:calc(92px + env(safe-area-inset-top));bottom:auto;max-width:56vw}
   #shutter{left:auto;right:calc(22px + env(safe-area-inset-right));top:50%;bottom:auto;transform:translateY(-50%)}
@@ -112,7 +115,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 17:34 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/27 18:28 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -621,9 +624,8 @@ async function startCamera(){
   }
   showStage("相機開啟中…","第一次使用請按「允許」，讓相機和定位可以使用。<br>之後點桌面圖示就能直接拍照，不用再設定。");
   cameraReady=false;updateShutter();
-  // 成果要橫式：向瀏覽器要求橫式畫面（4:3、寬>高）。
-  // 直拿時預覽仍顯示橫式框；瀏覽器若不理約束給直式串流，
-  // 拍照仍完整擷取整個畫面，不裁切、不假裝橫式（真機實測為準）。
+  // 向瀏覽器要求高解析 4:3 串流；預覽框與成果比例跟著拿法：
+  // 直拿 3:4、橫拿 4:3（見 fitPreview 與 shoot 中央裁切）。
   let stream=null;
   try{
     stream=await acquireCameraStream();
@@ -1132,10 +1134,12 @@ async function shoot(){
   }
   shooting=true;updateShutter();
   try{
-    // 固定 4:3 成果：中央裁切，與預覽 4:3 框所見一致。
+    // 成果比例跟著拿法：直拿 3:4、橫拿 4:3，中央裁切與預覽框所見一致。
+    const landscape=window.innerWidth>=window.innerHeight;
+    const targetRatio=landscape?4/3:3/4;
     const sw=v.videoWidth,sh=v.videoHeight;
-    let cw=sw,ch=Math.round(sw*3/4);
-    if(ch>sh){ch=sh;cw=Math.round(sh*4/3);}
+    let cw=sw,ch=Math.round(sw/targetRatio);
+    if(ch>sh){ch=sh;cw=Math.round(sh*targetRatio);}
     const sx=Math.round((sw-cw)/2),sy=Math.round((sh-ch)/2);
     const w=cw,h=ch;
     const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
@@ -1248,14 +1252,18 @@ window.addEventListener("appinstalled",()=>{
 });
 
 // 蘋果滑開再開：standalone 視窗高度可能停在舊值，預覽縮小留黑邊。
-// 回前景/轉向/尺寸變化時重套實際 innerHeight，stage 與 video 全螢幕撐滿。
+// 回前景/轉向/尺寸變化時重套實際 innerHeight；畫面框跟著拿法：
+// 直拿 3:4 大框、橫拿 4:3 大框，框外黑底（原廠式，不強制方向）。
 function fitPreview(){
   const h=window.innerHeight;
   if(h>0)document.body.style.height=h+"px";
   const stage=document.getElementById("stage");
   if(stage){stage.style.position="absolute";stage.style.inset="0";stage.style.width="100%";stage.style.height="100%";}
-  els.video.style.width="min(100vw,133.333dvh)";els.video.style.height="auto";
-  els.video.style.aspectRatio="4/3";els.video.style.objectFit="cover";
+  const landscape=window.innerWidth>=window.innerHeight;
+  els.video.style.width=landscape?"min(100vw,133.333dvh)":"min(100vw,75dvh)";
+  els.video.style.height="auto";
+  els.video.style.aspectRatio=landscape?"4/3":"3/4";
+  els.video.style.objectFit="cover";
 }
 window.addEventListener("resize",fitPreview);
 window.addEventListener("orientationchange",()=>setTimeout(fitPreview,120));
