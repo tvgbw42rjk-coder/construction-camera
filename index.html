@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 12:37 更新）</title>
+<title>施工拍照（2026/12/27 12:44 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -79,7 +79,8 @@ body.ios footer{margin-top:0}
 #stageMsg .big{font-size:24px;font-weight:700}
 #stageMsg button{font-size:19px;font-weight:700;padding:14px 28px;border:0;border-radius:12px;background:#f59e0b;color:#1c2733}
 footer{flex:0 0 auto;margin-top:0;background:linear-gradient(transparent,rgba(11,21,32,.88) 30%);padding:8px 14px calc(6px + env(safe-area-inset-bottom));text-align:center;position:relative;z-index:3}
-#result{font-size:14px;min-height:18px;margin-bottom:2px;font-weight:700;text-shadow:0 1px 4px #000}
+#result{font-size:14px;margin-bottom:2px;font-weight:700;text-shadow:0 1px 4px #000}
+#result:empty{display:none}
 #result.ok{color:#4ade80}#result.wait{color:#fbbf24}#result.err{color:#f87171}
 #shutter{width:96px;height:96px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer}
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
@@ -105,7 +106,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:37 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:44 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -649,13 +650,13 @@ async function flushQueue(force,focusId){
         const n=await refreshPending();
         if(n){
           const withErr=queued.find(r=>r.lastError);
-          setResult(pendingText(n,withErr?withErr.lastError:null),"wait");
+          if(withErr)setResult(pendingText(n,withErr.lastError),"wait");
+          else setResult("","");
         }
         return outcome;
       }
       let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1)
         .filter(r=>force||!r.nextRetry||Date.now()>=r.nextRetry);
-      if(all.length)setResult("⏳ 背景上傳中（"+all.length+" 張），可繼續拍","wait");
       let idx=0,invalid=false;
       const worker=async()=>{
        while(idx<all.length&&!invalid){
@@ -701,8 +702,10 @@ async function flushQueue(force,focusId){
         }else if(outcome==="duplicate"){
           setResult("⚠️ 這張照片已上傳過，不重複上傳（另有 "+remaining.length+
             " 張待上傳"+(err?"，原因："+shortError(err):"")+"）","wait");
-        }else{
+        }else if(err){
           setResult(pendingText(remaining.length,err),"wait");
+        }else{
+          setResult("","");
         }
       }
       return outcome;
@@ -930,7 +933,7 @@ async function handleAndroidCapture(file){
       thumbBase64:thumb.thumbBase64,
       width:dims?dims.width:thumb.width,height:dims?dims.height:thumb.height
     });
-    setResult("📷 已拍，背景上傳中，可拍下一張","wait");
+    setResult("","");
     flushQueue(true,rec.id); // 不等待：快門立刻可用
   }catch(e){
     setResult("❌ "+(e.message||"上傳失敗，請再拍一次"),"err");
@@ -990,7 +993,7 @@ async function shoot(){
     // 待存相簿與上傳佇列分開：上傳成功也不清，存進相簿才清。
     await albumAdd({id:rec.id,blob,capturedAt});
     await refreshSavePending();
-    setResult("📷 已拍，背景上傳中，可繼續拍","wait");
+    setResult("","");
     flushQueue(true,rec.id); // 不等待上傳，快門立刻解鎖連拍
   }catch(e){
     setResult("❌ "+(e.message||"拍照失敗，請再拍一次"),"err");
