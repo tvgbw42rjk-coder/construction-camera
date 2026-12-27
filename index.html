@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 00:53 更新）</title>
+<title>施工照片定位回傳（2026/12/28 01:00 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -47,6 +47,7 @@ body{font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;backgro
 header{position:absolute;top:0;left:0;z-index:3;display:flex;align-items:center;gap:8px;max-width:26%;background:rgba(11,21,32,.55);border-radius:0 0 14px 0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;line-height:20px;white-space:nowrap}
 header h1{display:none}
 #versionStamp{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));z-index:9999;padding:3px 10px;border-radius:999px;background:rgba(11,21,32,.85);color:#fff;font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
+@media (orientation:landscape){ #versionStamp{top:6px;bottom:auto} body.rot270 #versionStamp{top:auto;bottom:6px;left:8px;right:auto} }
 #vendorLabel{font-size:14px;font-weight:700}
 #pendingBadge{position:absolute;top:calc(100% + 6px);left:0;font-size:14px;font-weight:700;background:#f59e0b;color:#1c2733;border-radius:999px;padding:4px 12px;display:none}
 #gpsBar{position:absolute;top:0;left:88px;right:0;z-index:3;background:rgba(11,21,32,.55);border-radius:0 0 0 14px;padding:calc(6px + env(safe-area-inset-top)) 6px 6px 8px;font-size:12px;line-height:20px;text-align:left;white-space:nowrap;overflow:hidden}
@@ -132,7 +133,7 @@ body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,
 <div id="gpsLock" hidden>定位中…</div>
 <footer>
   <div id="result" aria-live="polite"></div>
-  <button type="button" id="saveAllBtn">施工相片存到手機相簿</button>
+  <button type="button" id="saveAllBtn">相片存到手機</button>
   <button type="button" id="shutter" disabled>拍照</button>
   <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
 </footer>
@@ -196,7 +197,7 @@ if(vendorToken&&window.__applyVendorManifest)window.__applyVendorManifest(vendor
 // 後台目前仍驗證姓名/手機格式，前端送廠商佔位值，照片只分廠商。
 const photographer={name:"工班",phone:"0900000000"};
 // 鎖定流程（Max 2026-12-27 定案）：安卓蘋果都用頁面內嵌入鏡頭連拍，
-// 每張自動上傳；拍完按一次「施工相片存到手機相簿」一次存進相簿再 LINE。
+// 每張自動上傳；拍完按一次「相片存到手機」一次存進相簿再 LINE。
 // 拍照當下把時間＋GPS 寫入照片 EXIF，上傳與存相簿是同一張含 EXIF 的照片。
 // 待存照片存 IndexedDB，誤關重開仍在，分享完成才清除。
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
@@ -640,7 +641,7 @@ async function refreshSavePending(){
   try{
     const all=await albumAll();
     if(all.length){
-      els.saveAllBtn.innerHTML="施工相片存到手機相簿（"+all.length+" 張）"+(IS_IOS?'<br><span style="font-size:13px">按完選「儲存影像」</span>':"");
+      els.saveAllBtn.innerHTML="相片存到手機（"+all.length+" 張）"+(IS_IOS?'<br><span style="font-size:13px">按完選「儲存影像」</span>':"");
       els.saveAllBtn.classList.add("show");
     }else{
       els.saveAllBtn.classList.remove("show");
@@ -1325,6 +1326,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
-<div id="versionStamp">2026/12/28 00:53 更新</div>
+<div id="versionStamp">2026/12/28 01:00 更新</div>
 </body>
 </html>
