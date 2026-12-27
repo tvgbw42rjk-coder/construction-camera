@@ -34,7 +34,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工拍照（2026/12/27 02:07 更新）</title>
+<title>施工拍照（2026/12/27 12:20 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -80,7 +80,7 @@ body.ios footer{margin-top:0}
 #stageMsg .big{font-size:24px;font-weight:700}
 #stageMsg button{font-size:19px;font-weight:700;padding:14px 28px;border:0;border-radius:12px;background:#f59e0b;color:#1c2733}
 footer{flex:0 0 auto;margin-top:auto;background:linear-gradient(transparent,rgba(11,21,32,.88) 30%);padding:18px 14px calc(8px + env(safe-area-inset-bottom));text-align:center;position:relative;z-index:3}
-#result{font-size:18px;min-height:24px;margin-bottom:6px;font-weight:700;text-shadow:0 1px 4px #000}
+#result{font-size:14px;min-height:24px;margin-bottom:6px;font-weight:700;text-shadow:0 1px 4px #000}
 #result.ok{color:#4ade80}#result.wait{color:#fbbf24}#result.err{color:#f87171}
 #shutter{width:104px;height:104px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer}
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
@@ -108,7 +108,7 @@ body:has(#identityForm:not([hidden])) footer,body:has(#identityForm:not([hidden]
 </head>
 <body>
 <header>
-  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 02:07 更新</div>
+  <h1>📷 施工拍照</h1><div style="font-size:12px;opacity:.75">2026/12/27 12:20 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -621,6 +621,10 @@ els.saveAllBtn.addEventListener("click",saveAllToAlbum);
 
 // ===== 上傳 =====
 async function uploadRecord(rec){
+  // 雜湊與縮圖延到背景上傳時才算，不擋拍照當下。
+  if(!rec.hash)rec.hash=await sha256Hex(rec.blob);
+  if(!rec.thumbBase64){const t=await makeThumb(rec.blob);rec.thumbBase64=t.thumbBase64;
+    if(!rec.width&&t.width){rec.width=t.width;rec.height=t.height;}}
   // 1) 向後端換 signed upload URL（後端先驗 token＋重複 hash）
   const up=await api("upload_url",{hash:rec.hash,captured_at:rec.capturedAt,ext:rec.ext||"jpg"});
   // 2) 原檔直傳私人 bucket
@@ -646,10 +650,8 @@ function shortError(e){
 function pendingText(n,err){
   return "⏳ 已存手機（"+n+" 張待上傳）"+(err?" 原因："+shortError(err):"")+"，有訊號自動補傳";
 }
-// 拍完鎖快門：focusId 是剛拍那張，flush 回傳它的結果
-// done=上傳完成 duplicate=重複 queued=已存手機待補傳 invalid=連結停用。
-// 背景補傳不鎖快門；若背景 flush 進行中，排隊等它跑完再跑，
-// 確保剛拍那張真的傳完（或確定離線存手機）才解鎖。
+// 不鎖快門：上傳全在背景跑，工班連拍不用等（Max 2026-12-27）。
+// focusId 僅供回傳該張結果；flush 進行中新照片入列後會再跑一輪。
 async function flushQueue(force,focusId){
   if(tokenInvalid||!vendorToken)return "invalid";
   if(flushPromise)return flushPromise.then(()=>flushQueue(force,focusId));
@@ -666,9 +668,13 @@ async function flushQueue(force,focusId){
         }
         return outcome;
       }
-      let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
-      for(const rec of all){
-        if(!force&&rec.nextRetry&&Date.now()<rec.nextRetry)continue;
+      let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1)
+        .filter(r=>force||!r.nextRetry||Date.now()>=r.nextRetry);
+      if(all.length)setResult("⏳ 背景上傳中（"+all.length+" 張），可繼續拍","wait");
+      let idx=0,invalid=false;
+      const worker=async()=>{
+       while(idx<all.length&&!invalid){
+        const rec=all[idx++];
         try{
           await uploadRecord(rec);
           await queueDel(rec.id);
@@ -685,8 +691,8 @@ async function flushQueue(force,focusId){
             tokenInvalid=true;clearToken();
             els.vendor.textContent="連結已停用";
             showStage("連結無效或已停用","這個拍照連結已經不能使用。<br>已拍的照片還存在手機裡，<br>請聯絡機關重新提供連結。");
-            els.shutter.disabled=true;
-            return "invalid";
+            els.shutter.disabled=true;invalid=true;
+            return;
           }
           // 單張失敗不擋整條佇列：記錄次數/下次重試/原因，繼續下一張。
           // 本輪每張最多試一次（all 是快照），不會無限迴圈。
@@ -697,7 +703,10 @@ async function flushQueue(force,focusId){
           await queueAdd(rec);
           continue;
         }
-      }
+       }
+      };
+      await Promise.all([worker(),worker()]); // 2 張並行，縮短整體等待
+      if(invalid)return "invalid";
       const remaining=await queueAll();
       if(remaining.length&&(failures.length||!focusId||outcome==="queued")){
         const err=failures[0]||(remaining.find(r=>r.lastError)||{}).lastError;
@@ -733,7 +742,7 @@ async function sha256Hex(blob){
 async function enqueuePhoto(o){
   const rec={
     id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random()),
-    blob:o.blob,thumbBase64:o.thumbBase64||null,hash:await sha256Hex(o.blob),
+    blob:o.blob,thumbBase64:o.thumbBase64||null,hash:o.hash||null,
     capturedAt:o.capturedAt,lat:o.lat,lng:o.lng,accuracy:o.accuracy||null,
     width:o.width||null,height:o.height||null,
     ext:o.ext||"jpg",source:o.source,hasExif:!!o.hasExif,
@@ -903,7 +912,6 @@ async function makeThumb(blob){
 // 原生相機原檔保留 EXIF（拍攝時間／GPS）；EXIF 無座標時用當下定位補。
 async function handleAndroidCapture(file){
   if(!file)return;
-  els.shutter.disabled=true;
   try{
     const buf=await file.arrayBuffer();
     const exif=parseExif(buf);
@@ -917,7 +925,7 @@ async function handleAndroidCapture(file){
       setResult("⚠️ 請橫拿手機重拍（照片要橫式）","wait");
       return;
     }
-    const thumb=await makeThumb(file);
+    const thumb=dims?{thumbBase64:null,width:null,height:null}:await makeThumb(file);
     if(!dims&&thumb.width&&thumb.height){
       // 檔頭讀不到尺寸時用解碼尺寸（已套用方向）再檢查一次。
       dims={width:thumb.width,height:thumb.height};
@@ -937,8 +945,8 @@ async function handleAndroidCapture(file){
       thumbBase64:thumb.thumbBase64,
       width:dims?dims.width:thumb.width,height:dims?dims.height:thumb.height
     });
-    setResult("⏳ 上傳中…","wait");
-    await flushQueue(true,rec.id);
+    setResult("📷 已拍，背景上傳中，可拍下一張","wait");
+    flushQueue(true,rec.id); // 不等待：快門立刻可用
   }catch(e){
     setResult("❌ "+(e.message||"上傳失敗，請再拍一次"),"err");
   }finally{
@@ -986,11 +994,7 @@ async function shoot(){
     canvas.getContext("2d").drawImage(v,0,0,w,h);
     const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.92));
     if(!blob)throw new Error("拍照失敗，請再拍一次");
-    const scale=Math.min(1,320/Math.max(w,h));
-    const tc=document.createElement("canvas");
-    tc.width=Math.max(1,Math.round(w*scale));tc.height=Math.max(1,Math.round(h*scale));
-    tc.getContext("2d").drawImage(canvas,0,0,tc.width,tc.height);
-    const thumbBase64=tc.toDataURL("image/jpeg",0.7).split(",")[1]||null;
+    const thumbBase64=null; // 縮圖延到背景上傳時產生，不擋連拍
     const fix=(lastFix&&Date.now()-lastFix.at<120000)?lastFix:null;
     const capturedAt=new Date().toISOString();
     const rec=await enqueuePhoto({
@@ -1001,14 +1005,13 @@ async function shoot(){
     // 待存相簿與上傳佇列分開：上傳成功也不清，存進相簿才清。
     await albumAdd({id:rec.id,blob,capturedAt});
     await refreshSavePending();
-    setResult("⏳ 上傳中…","wait");
-    await flushQueue(true,rec.id);
+    setResult("📷 已拍，背景上傳中，可繼續拍","wait");
+    flushQueue(true,rec.id); // 不等待上傳，快門立刻解鎖連拍
   }catch(e){
     setResult("❌ "+(e.message||"拍照失敗，請再拍一次"),"err");
   }finally{
     shooting=false;
-    // 每張拍完／上傳完成後檢查預覽，iOS 若暫停或結束 track 立刻恢復。
-    await ensureCameraAlive("after-capture-upload");
+    ensureCameraAlive("after-capture"); // 背景檢查預覽，不擋下一張
     if(cameraReady&&!tokenInvalid)els.shutter.disabled=false;
   }
 }
