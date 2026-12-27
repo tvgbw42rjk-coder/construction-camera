@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/27 16:42 更新）</title>
+<title>施工照片定位回傳（2026/12/27 16:51 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -67,35 +67,31 @@ body.ios.install-guide #installArrow{display:block}
 #cam{position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block}
 /* 蘋果直拿：預覽永遠是橫式框（全寬、4:3），不強制佔 2/3 螢幕，
    object-fit:contain 完整顯示不裁切；控制列在預覽下方。 */
-body.ios #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;min-width:0;width:100%;height:auto;overflow:hidden}
-body.ios #stageMsg{padding:18px 24px}
-/* 安卓：stage 佔滿 header/gps 與 footer 之間，說明在上、紅色快門在 footer 下方，不重疊 */
-body.android #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;width:100%;height:auto}
-body.android #androidStage{padding:24px 28px}
-body.android #stageMsg{padding:24px}
-body.ios footer{margin-top:0}
+body #stage{position:relative;inset:auto;flex:1 1 auto;min-height:0;min-width:0;width:100%;height:auto;overflow:hidden}
+body #stageMsg{padding:18px 24px}
+body footer{margin-top:0}
 /* 蘋果橫拿：預覽填滿螢幕，快門右側中間、狀態上方、
    存全部左下、加到桌面縮小靠左上。 */
 @media (orientation:landscape){
-  body.ios #stage{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;aspect-ratio:auto}
-  body.ios header{position:absolute;top:0;left:0;max-width:58vw}
-  body.ios #gpsBar{position:absolute;top:0;right:0;max-width:42vw;text-align:right}
-  body.ios #installBar{position:absolute;top:calc(74px + env(safe-area-inset-top));left:10px;width:250px;padding:0;text-align:left}
-  body.ios #installBtn{width:100%;padding:8px 10px;font-size:16px;border-radius:10px}
-  body.ios.install-guide #installBar{position:relative;top:auto;left:auto;width:auto;padding:18px 22px calc(18px + env(safe-area-inset-bottom));text-align:center}
+  body #stage{position:absolute;inset:0;width:100%;height:100vh;height:100dvh;aspect-ratio:auto}
+  body header{position:absolute;top:0;left:0;max-width:58vw}
+  body #gpsBar{position:absolute;top:0;right:0;max-width:42vw;text-align:right}
+  body #installBar{position:absolute;top:calc(74px + env(safe-area-inset-top));left:10px;width:250px;padding:0;text-align:left}
+  body #installBtn{width:100%;padding:8px 10px;font-size:16px;border-radius:10px}
+  body.install-guide #installBar{position:relative;top:auto;left:auto;width:auto;padding:18px 22px calc(18px + env(safe-area-inset-bottom));text-align:center}
   body.ios.install-guide #installBtn{display:none}
-  body.ios #installHint{font-size:14px;padding:7px 10px}
-  body.ios #installHint ol{padding-left:24px}
-  body.ios #installHint li{margin:3px 0}
-  body.ios footer{position:absolute;inset:0;margin:0;padding:0;background:transparent;pointer-events:none}
-  body.ios footer>*{pointer-events:auto}
-  body.ios #result{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:56vw;margin:0;padding:4px 14px;border-radius:999px;background:rgba(11,21,32,.72);white-space:nowrap}
-  body.ios #result:empty{display:none}
-  body.ios #shutter{position:absolute;right:calc(22px + env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
-  body.ios #shutter:active:not(:disabled){transform:translateY(-50%) scale(.96)}
-  body.ios #saveAllBtn{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:auto;max-width:42vw;margin:0}
-  body.ios .hint{position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:48vw;margin:0}
-  body.ios #stageMsg{padding:90px 180px 70px 24px}
+  body #installHint{font-size:14px;padding:7px 10px}
+  body #installHint ol{padding-left:24px}
+  body #installHint li{margin:3px 0}
+  body footer{position:absolute;inset:0;margin:0;padding:0;background:transparent;pointer-events:none}
+  body footer>*{pointer-events:auto}
+  body #result{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:56vw;margin:0;padding:4px 14px;border-radius:999px;background:rgba(11,21,32,.72);white-space:nowrap}
+  body #result:empty{display:none}
+  body #shutter{position:absolute;right:calc(22px + env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
+  body #shutter:active:not(:disabled){transform:translateY(-50%) scale(.96)}
+  body #saveAllBtn{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:auto;max-width:42vw;margin:0}
+  body .hint{position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:48vw;margin:0}
+  body #stageMsg{padding:90px 180px 70px 24px}
 }
 #stageMsg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:150px 24px 210px;overflow:auto;text-align:center;font-size:19px;line-height:1.6;background:rgba(11,21,32,.92)}
 #stageMsg[hidden]{display:none}
@@ -109,10 +105,6 @@ footer{flex:0 0 auto;margin-top:0;background:linear-gradient(transparent,rgba(11
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
 #shutter:active:not(:disabled){transform:scale(.96)}
 .hint{font-size:13px;color:#e2e8f0;margin-top:3px;text-shadow:0 1px 4px #000}
-#androidStage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:150px 28px 210px;overflow:auto;text-align:center;background:#10283f}
-#androidStage[hidden]{display:none}
-#androidStage .big{font-size:28px;font-weight:800;line-height:1.5}
-#androidStage .sub{font-size:18px;line-height:1.7;color:#dbeafe}
 #saveAllBtn{display:none;width:100%;max-width:520px;margin:0 auto 6px;padding:10px 16px;border:0;border-radius:14px;background:#f59e0b;color:#1c2733;font-size:21px;font-weight:800;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #saveAllBtn.show{display:block}
 #saveAllBtn:disabled{opacity:.55}
@@ -137,7 +129,7 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 </head>
 <body>
 <header>
-  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:42 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div style="font-size:12px;opacity:.75">2026/12/27 16:51 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
@@ -152,11 +144,6 @@ body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,bo
 <div id="stage">
   <div id="gpsLock" hidden>定位中…</div>
   <video id="cam" autoplay playsinline muted></video>
-  <div id="androidStage" hidden>
-    <div class="big">按下面「拍照」<br>直接開啟手機相機</div>
-    <div class="sub">請橫拿手機拍照（照片要橫式）。<br>拍完自動回傳雲端，<br>原檔自動留在手機相簿，照常 LINE 回辦公室。<br>要拍下一張，再按一次「拍照」。</div>
-  </div>
-  <input type="file" id="photoPicker" accept="image/*" capture="environment" hidden>
   <div id="stageMsg">
     <div class="big" id="stageTitle">相機開啟中…</div>
     <div id="stageText">第一次使用請按「允許」，讓相機和定位可以使用。<br>之後點桌面圖示就能直接拍照，不用再設定。</div>
@@ -195,8 +182,7 @@ const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
   installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
-  result:$("result"),shutter:$("shutter"),androidStage:$("androidStage"),
-  picker:$("photoPicker"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
+  result:$("result"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
   identityForm:$("identityForm"),identityName:$("identityName"),
   identityPhone:$("identityPhone"),identityError:$("identityError"),
   identityConfirm:$("identityConfirm"),gpsLock:$("gpsLock"),gate:$("browserGate"),gateTitle:$("gateTitle"),
@@ -273,12 +259,10 @@ els.identityConfirm.addEventListener("click",()=>{
   flushQueue(true); // 補傳先前佇列（帶剛填的身分）
 });
 
-// 鎖定流程（Max 2026-12-27 定案），依平台自動分流，工班不用選：
-// 安卓：大按鈕開原生相機（input capture），原檔自動進手機相簿，
-//       回到頁面自動上傳原檔（含 EXIF），工班只負責拍。
-// 蘋果：頁面內相機連拍，每張自動上傳；拍完按一次「施工相片存到手機相簿」，
-//       一次把本批照片存進相簿，再 LINE 回辦公室。
-//       待存照片存 IndexedDB，誤關重開仍在，分享完成才清除。
+// 鎖定流程（Max 2026-12-27 定案）：安卓蘋果都用頁面內嵌入鏡頭連拍，
+// 每張自動上傳；拍完按一次「施工相片存到手機相簿」一次存進相簿再 LINE。
+// 拍照當下把時間＋GPS 寫入照片 EXIF，上傳與存相簿是同一張含 EXIF 的照片。
+// 待存照片存 IndexedDB，誤關重開仍在，分享完成才清除。
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const IS_ANDROID=/Android/.test(navigator.userAgent);
@@ -412,7 +396,7 @@ async function verifyVendor(){
 
 // ===== GPS 精度鎖（後台可設定上限，預設 20 公尺）=====
 // 無定位、定位過舊（>30 秒未更新）或誤差大於上限時，快門變灰按不了，
-// 畫面大字顯示「定位中…」；達標自動解鎖。安卓原生相機按鈕同一道鎖。
+// 畫面大字顯示「定位中…」；達標自動解鎖。雙平台同一道鎖。
 let lastFix=null; // {lat,lng,accuracy,at}
 let gpsAccuracyLimit=20;
 function setGpsAccuracyLimit(v){
@@ -426,7 +410,7 @@ function gpsAccuracyOk(){
 }
 function updateShutter(){
   els.shutter.disabled=!!(tokenInvalid||!photographer||!els.identityForm.hidden||
-    shooting||!platformStarted||!gpsAccuracyOk()||(IS_IOS&&!cameraReady));
+    shooting||!platformStarted||!gpsAccuracyOk()||!cameraReady);
 }
 function renderGps(){
   if(lastFix){
@@ -458,7 +442,7 @@ function startGps(){
   navigator.geolocation.watchPosition(
     pos=>{
       lastFix={lat:pos.coords.latitude,lng:pos.coords.longitude,
-        accuracy:pos.coords.accuracy,at:Date.now()};
+        accuracy:pos.coords.accuracy,altitude:pos.coords.altitude,at:Date.now()};
       renderGps();
     },
     ()=>{renderGps();},
@@ -466,7 +450,7 @@ function startGps(){
   setInterval(renderGps,5000); // 定位停止更新時，過舊自動重新鎖定
 }
 
-// ===== 蘋果頁面內相機（安卓走原生相機，不用這段）=====
+// ===== 頁面內相機（安卓蘋果共用）=====
 // iOS 在分享選單、切到背景或拍照後可能暫停 video 或結束 track，
 // 預覽因此黑屏但快門仍可用。保留 stream/track 參照，在回到前景、
 // 分享結束、每張上傳完成後檢查並恢復；track ended 或 mute 超過
@@ -563,7 +547,7 @@ function cameraTracksHealthy(){
     cameraTracks.every(track=>track&&track.readyState!=="ended");
 }
 async function restartCamera(reason){
-  if(!IS_IOS||tokenInvalid||!photographer)return false;
+  if(tokenInvalid||!photographer)return false;
   if(cameraRestartPromise)return cameraRestartPromise;
   cameraRestartPromise=(async()=>{
     cameraReady=false;
@@ -600,7 +584,7 @@ async function restartCamera(reason){
   finally{cameraRestartPromise=null;}
 }
 function scheduleCameraRestart(reason,delay){
-  if(!IS_IOS||tokenInvalid||!photographer||cameraRestartPromise)return;
+  if(tokenInvalid||!photographer||cameraRestartPromise)return;
   if(cameraRestartTimer)clearTimeout(cameraRestartTimer);
   cameraRestartTimer=setTimeout(()=>{
     cameraRestartTimer=null;
@@ -608,7 +592,7 @@ function scheduleCameraRestart(reason,delay){
   },delay||0);
 }
 async function ensureCameraAlive(reason){
-  if(!IS_IOS||tokenInvalid||!photographer||!cameraStartedOnce)return false;
+  if(tokenInvalid||!photographer||!cameraStartedOnce)return false;
   if(cameraRestartPromise)return cameraRestartPromise;
   if(!cameraTracksHealthy()||!els.video.srcObject){
     return restartCamera(reason||"missing-stream");
@@ -718,7 +702,6 @@ async function refreshPending(){
 }
 
 async function refreshSavePending(){
-  if(!IS_IOS)return 0;
   try{
     const all=await albumAll();
     if(all.length){
@@ -778,7 +761,7 @@ async function uploadRecord(rec){
     lat:rec.lat,lng:rec.lng,accuracy_m:rec.accuracy,
     width:rec.width,height:rec.height,size_bytes:rec.blob.size,
     thumb_base64:rec.thumbBase64||null,ext:rec.ext||"jpg",
-    source:rec.source||(IS_IOS?"camera":"album"),has_exif:!!rec.hasExif,
+    source:rec.source||"camera",has_exif:!!rec.hasExif,
     photographer_name:rec.photographerName||(photographer?photographer.name:null),
     photographer_phone:rec.photographerPhone||(photographer?photographer.phone:null)});
 }
@@ -876,8 +859,16 @@ function timeStr(d){
 }
 
 // ===== 拍照（雙平台共用佇列與上傳）=====
+async function blobArrayBuffer(blob){
+  if(blob.arrayBuffer)return blob.arrayBuffer();
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    r.readAsArrayBuffer(blob);
+  });
+}
 async function sha256Hex(blob){
-  const buf=await blob.arrayBuffer();
+  const buf=await blobArrayBuffer(blob);
   const dig=await crypto.subtle.digest("SHA-256",buf);
   return [...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
@@ -896,17 +887,9 @@ async function enqueuePhoto(o){
   await refreshPending();
   return rec;
 }
-function extOf(file){
-  const t=(file.type||"").toLowerCase();
-  if(t.includes("heic")||t.includes("heif"))return "heic";
-  if(t.includes("png"))return "png";
-  const m=String(file.name||"").toLowerCase().match(/\.(heic|heif|png|jpe?g)$/);
-  if(m)return m[1].startsWith("hei")?"heic":(m[1]==="png"?"png":"jpg");
-  return "jpg";
-}
 // --- 最小 EXIF 解析（JPEG）：拍攝時間＋GPS 座標；解析不到回 null 欄位 ---
 function parseExif(buf){
-  const out={capturedAt:null,lat:null,lng:null,orientation:null,width:null,height:null};
+  const out={capturedAt:null,lat:null,lng:null,altitude:null,orientation:null,width:null,height:null};
   try{
     const v=new DataView(buf);
     if(v.getUint16(0)!==0xFFD8)return out;
@@ -992,6 +975,12 @@ function parseTiff(v,base,out){
     if(lngRef==="W")lng=-lng;
     if(isFinite(lat)&&isFinite(lng)&&(lat||lng)){out.lat=lat;out.lng=lng;}
   }
+  const altR=rationals(gpsIfd[6]);
+  if(altR&&altR.length>=1&&isFinite(altR[0])){
+    const altRefEnt=gpsIfd[5];
+    const altRef=altRefEnt?v.getUint8(base+valuePtr(altRefEnt)):0;
+    out.altitude=altRef===1?-altR[0]:altR[0];
+  }
 }
 // 讀檔案儲存尺寸（JPEG SOF／PNG IHDR／HEIC ispe），不解碼整張照片。
 function parseStoredImageSize(buf){
@@ -1038,6 +1027,91 @@ function displayDimensions(stored,orientation){
     ?{width:stored.height,height:stored.width}
     :{width:stored.width,height:stored.height};
 }
+
+// --- EXIF 寫入：拍照當下把時間＋GPS 寫進 JPEG APP1（TIFF little-endian）---
+// 上傳與存相簿用同一張含 EXIF 的照片，任何軟體都讀得到時間座標。
+function exifDateTimeStr(d){
+  const p=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+":"+p(d.getMonth()+1)+":"+p(d.getDate())+" "+
+    p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+}
+function dmsRationals(decimal){
+  const abs=Math.abs(decimal);
+  const deg=Math.floor(abs);
+  const minFloat=(abs-deg)*60;
+  const min=Math.floor(minFloat);
+  const sec=Math.round((minFloat-min)*60*10000);
+  return [[deg,1],[min,1],[sec,10000]];
+}
+async function addExifToJpeg(blob,meta){
+  const buf=new Uint8Array(await blobArrayBuffer(blob));
+  if(buf.length<2||buf[0]!==0xFF||buf[1]!==0xD8)return blob; // 非 JPEG 不動
+  const dt=exifDateTimeStr(meta.capturedAtDate||new Date())+"\0"; // 20 bytes
+  const hasGps=meta.lat!=null&&meta.lng!=null&&isFinite(meta.lat)&&isFinite(meta.lng);
+  const hasAlt=hasGps&&meta.altitude!=null&&isFinite(meta.altitude);
+  // TIFF 配置：header(8) IFD0(3 entries) ExifIFD(3) GPSIFD(4或6) data
+  const ifd0Off=8, ifd0Count=3;
+  const exifOff=ifd0Off+2+ifd0Count*12+4, exifCount=3;
+  const gpsOff=exifOff+2+exifCount*12+4, gpsCount=hasAlt?7:5;
+  const dataOff=gpsOff+2+gpsCount*12+4;
+  const dtOff=dataOff, latOff=dtOff+20, lngOff=latOff+24, altOff=lngOff+24;
+  const tiffLen=hasAlt?altOff+8:lngOff+24;
+  const tiff=new DataView(new ArrayBuffer(tiffLen));
+  const tu=new Uint8Array(tiff.buffer);
+  tu[0]=0x49;tu[1]=0x49;tiff.setUint16(2,42,true);tiff.setUint32(4,ifd0Off,true);
+  const entry=(off,tag,type,count,val)=>{
+    tiff.setUint16(off,tag,true);tiff.setUint16(off+2,type,true);
+    tiff.setUint32(off+4,count,true);tiff.setUint32(off+8,val,true);
+  };
+  tiff.setUint16(ifd0Off,ifd0Count,true);
+  entry(ifd0Off+2,0x0132,2,20,dtOff);          // DateTime
+  entry(ifd0Off+14,0x8769,4,1,exifOff);        // ExifIFD 指標
+  entry(ifd0Off+26,0x8825,4,1,gpsOff);         // GPSIFD 指標
+  tiff.setUint32(ifd0Off+38,0,true);
+  tiff.setUint16(exifOff,exifCount,true);
+  entry(exifOff+2,0x9003,2,20,dtOff);          // DateTimeOriginal
+  entry(exifOff+14,0xA002,4,1,meta.width||0);  // PixelXDimension
+  entry(exifOff+26,0xA003,4,1,meta.height||0); // PixelYDimension
+  tiff.setUint32(exifOff+38,0,true);
+  tiff.setUint16(gpsOff,gpsCount,true);
+  entry(gpsOff+2,0,1,4,0x00000302);            // GPSVersionID 2.3.0.0（little-endian bytes）
+  // GPSLatitudeRef / LongitudeRef：ASCII 2 bytes 直接放 value 欄
+  tiff.setUint16(gpsOff+14,1,true);tiff.setUint16(gpsOff+16,2,true);
+  tiff.setUint32(gpsOff+18,2,true);
+  tu[gpsOff+22]=(hasGps&&meta.lat<0)?0x53:0x4E; // S / N
+  entry(gpsOff+26,2,5,3,latOff);               // GPSLatitude
+  tiff.setUint16(gpsOff+38,3,true);tiff.setUint16(gpsOff+40,2,true);
+  tiff.setUint32(gpsOff+42,2,true);
+  tu[gpsOff+46]=(hasGps&&meta.lng<0)?0x57:0x45; // W / E
+  entry(gpsOff+50,4,5,3,lngOff);               // GPSLongitude
+  if(hasAlt){
+    tiff.setUint16(gpsOff+62,5,true);tiff.setUint16(gpsOff+64,1,true);
+    tiff.setUint32(gpsOff+66,1,true);
+    tu[gpsOff+70]=meta.altitude<0?1:0;         // GPSAltitudeRef
+    entry(gpsOff+74,6,5,1,altOff);             // GPSAltitude
+  }
+  tiff.setUint32(gpsOff+2+gpsCount*12,0,true);
+  for(let i=0;i<dt.length;i++)tu[dtOff+i]=dt.charCodeAt(i);
+  const writeRats=(off,rats)=>rats.forEach((r,i)=>{
+    tiff.setUint32(off+i*8,r[0],true);tiff.setUint32(off+i*8+4,r[1],true);
+  });
+  writeRats(latOff,dmsRationals(hasGps?meta.lat:0));
+  writeRats(lngOff,dmsRationals(hasGps?meta.lng:0));
+  if(hasAlt)writeRats(altOff,[[Math.round(Math.abs(meta.altitude)*100),100]]);
+  const app1Len=2+6+tiffLen;
+  const seg=new Uint8Array(2+app1Len);
+  seg[0]=0xFF;seg[1]=0xE1;seg[2]=(app1Len>>8)&0xFF;seg[3]=app1Len&0xFF;
+  seg.set([0x45,0x78,0x69,0x66,0,0],4);seg.set(tu,10);
+  // 移除既有 EXIF APP1（避免重複），其餘 JPEG 內容原樣保留
+  let restStart=2;
+  if(buf.length>4&&buf[2]===0xFF&&buf[3]===0xE1){
+    const oldLen=(buf[4]<<8)|buf[5];
+    if(buf.length>=12&&buf[6]===0x45&&buf[7]===0x78&&buf[8]===0x69&&buf[9]===0x66){
+      restStart=2+2+oldLen;
+    }
+  }
+  return new Blob([buf.slice(0,2),seg,buf.slice(restStart)],{type:"image/jpeg"});
+}
 async function makeThumb(blob){
   try{
     const bmp=await createImageBitmap(blob);
@@ -1050,67 +1124,11 @@ async function makeThumb(blob){
            width:bmp.width,height:bmp.height};
   }catch(e){return{thumbBase64:null,width:null,height:null};}
 }
-// --- 安卓：原生相機拍完回傳，原檔已自動進手機相簿，自動上傳 ---
-// 原生相機原檔保留 EXIF（拍攝時間／GPS）；EXIF 無座標時用當下定位補。
-async function handleAndroidCapture(file){
-  if(!file)return;
-  try{
-    const buf=await file.arrayBuffer();
-    const exif=parseExif(buf);
-    // 成果要橫式：依顯示尺寸檢查（EXIF orientation 5~8 寬高互換）。
-    // 直式不進佇列、不上傳，提示橫拿重拍；原檔仍在手機相簿。
-    let dims=displayDimensions(
-      parseStoredImageSize(buf)||
-        (exif.width&&exif.height?{width:exif.width,height:exif.height}:null),
-      exif.orientation);
-    if(dims&&dims.height>=dims.width){
-      setResult("⚠️ 請橫拿手機重拍（照片要橫式）","wait");
-      return;
-    }
-    const thumb=dims?{thumbBase64:null,width:null,height:null}:await makeThumb(file);
-    if(!dims&&thumb.width&&thumb.height){
-      // 檔頭讀不到尺寸時用解碼尺寸（已套用方向）再檢查一次。
-      dims={width:thumb.width,height:thumb.height};
-      if(dims.height>=dims.width){
-        setResult("⚠️ 請橫拿手機重拍（照片要橫式）","wait");
-        return;
-      }
-    }
-    const fix=(lastFix&&Date.now()-lastFix.at<180000)?lastFix:null;
-    const rec=await enqueuePhoto({
-      blob:file,ext:extOf(file),source:"album",
-      capturedAt:exif.capturedAt||new Date(file.lastModified||Date.now()).toISOString(),
-      lat:exif.lat!=null?exif.lat:(fix?fix.lat:null),
-      lng:exif.lng!=null?exif.lng:(fix?fix.lng:null),
-      accuracy:exif.lat!=null?null:(fix?fix.accuracy:null),
-      hasExif:!!(exif.capturedAt||exif.lat!=null),
-      thumbBase64:thumb.thumbBase64,
-      width:dims?dims.width:thumb.width,height:dims?dims.height:thumb.height
-    });
-    setResult("","");
-    flushQueue(true,rec.id); // 不等待：快門立刻可用
-  }catch(e){
-    setResult("❌ "+(e.message||"上傳失敗，請再拍一次"),"err");
-  }finally{
-    updateShutter();
-  }
-}
-els.picker.addEventListener("change",()=>{
-  const f=els.picker.files&&els.picker.files[0];
-  els.picker.value="";
-  if(f)handleAndroidCapture(f);
-});
-// --- 蘋果：頁面內相機連拍，每張自動上傳＋進待存相簿佇列 ---
-// 誠實說明：網頁拍的 JPEG 本身沒有 EXIF，拍照時間與 GPS 由系統
-// 在拍照當下附上，伺服器另記收到時間。
+// --- 雙平台：頁面內相機連拍，每張寫入 EXIF 後自動上傳＋進待存相簿佇列 ---
 let shooting=false;
 async function shoot(){
   if(tokenInvalid)return;
-  if(!gpsAccuracyOk()){renderGps();return;} // 精度未達標絕不開啟相機/擷取
-  if(!IS_IOS){
-    els.picker.click(); // 開原生相機；拍完回來 change 事件自動上傳
-    return;
-  }
+  if(!gpsAccuracyOk()){renderGps();return;} // 精度未達標絕不擷取
   if(shooting)return;
   const v=els.video;
   if(!cameraReady||v.readyState<2||!v.videoWidth||!v.videoHeight||!cameraTracksHealthy()){
@@ -1135,15 +1153,20 @@ async function shoot(){
     const w=v.videoWidth,h=v.videoHeight;
     const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
     canvas.getContext("2d").drawImage(v,0,0,w,h);
-    const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.92));
-    if(!blob)throw new Error("拍照失敗，請再拍一次");
+    const rawBlob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.92));
+    if(!rawBlob)throw new Error("拍照失敗，請再拍一次");
     const thumbBase64=null; // 縮圖延到背景上傳時產生，不擋連拍
     const fix=(lastFix&&Date.now()-lastFix.at<120000)?lastFix:null;
-    const capturedAt=new Date().toISOString();
+    const capturedAtDate=new Date();
+    const capturedAt=capturedAtDate.toISOString();
+    // 拍照當下寫入 EXIF（時間＋GPS＋高度）：上傳與存相簿同一張。
+    const blob=await addExifToJpeg(rawBlob,{capturedAtDate,
+      lat:fix?fix.lat:null,lng:fix?fix.lng:null,
+      altitude:fix?fix.altitude:null,width:w,height:h});
     const rec=await enqueuePhoto({
       blob,ext:"jpg",source:"camera",capturedAt,
       lat:fix?fix.lat:null,lng:fix?fix.lng:null,accuracy:fix?fix.accuracy:null,
-      width:w,height:h,thumbBase64,hasExif:false
+      width:w,height:h,thumbBase64,hasExif:true
     });
     // 待存相簿與上傳佇列分開：上傳成功也不清，存進相簿才清。
     await albumAdd({id:rec.id,blob,capturedAt});
@@ -1240,7 +1263,6 @@ window.addEventListener("appinstalled",()=>{
 // 蘋果滑開再開：standalone 視窗高度可能停在舊值，預覽縮小留黑邊。
 // 回前景/轉向/尺寸變化時重套實際 innerHeight，stage 與 video 撐滿 flex 區。
 function fitPreview(){
-  if(!IS_IOS)return;
   const h=window.innerHeight;
   if(h>0)document.body.style.height=h+"px";
   const stage=document.getElementById("stage");
@@ -1258,16 +1280,8 @@ async function startPlatform(){
     return;
   }
   platformStarted=true;
-  if(IS_IOS){
-    els.footHint.textContent="";els.footHint.style.display="none";
-    await startCamera();
-  }else{
-    els.video.style.display="none";
-    els.androidStage.hidden=false;
-    hideStage();
-    updateShutter();
-    els.footHint.textContent="拍完自動上傳，原檔自動留在手機相簿";
-  }
+  els.footHint.textContent="";els.footHint.style.display="none";
+  await startCamera();
 }
 // ===== 啟動 =====
 window.addEventListener("online",()=>{if(!BROWSER_GATE)flushQueue(true);});
@@ -1306,7 +1320,7 @@ if("serviceWorker" in navigator){
 })();
 // 測試掛勾（不影響工班操作）
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
-  shoot,handleAndroidCapture,saveAllToAlbum,parseExif,parseStoredImageSize,
+  shoot,saveAllToAlbum,parseExif,addExifToJpeg,parseStoredImageSize,
   ensureCameraAlive,restartCamera,
   displayDimensions,platform:PLATFORM,browserGate:BROWSER_GATE,gateTargetUrl,get gateRedirectAttempted(){return gateRedirectAttempted;},
   validateIdentity,get photographer(){return photographer;},
