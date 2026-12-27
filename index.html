@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 00:40 更新）</title>
+<title>施工照片定位回傳（2026/12/28 00:47 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -105,6 +105,9 @@ footer>*{pointer-events:auto}
   #gpsBar{left:84px;right:8px;overflow:visible;z-index:5}
   #gpsLock{top:calc(48px + env(safe-area-inset-left))}
   body.rot270 #gpsLock{top:calc(48px + env(safe-area-inset-right))}
+  /* 橫拿 UI 層寬=實體高（約390px），存相簿膠囊 max-width 用 vw 會過寬壓到快門：
+     改窄膠囊靠左下（右緣約128px，快門左緣約147px），左右橫拿都不重疊 */
+  #saveAllBtn{left:10px;max-width:118px;padding:8px 10px;font-size:14px}
 }
 /* 直向鎖定時橫拿：版面不動，只轉快門文字（原廠式） */
 body.hold-left #shutter{transform:translateX(-50%) rotate(90deg)!important}
@@ -122,7 +125,7 @@ body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,
 <body>
 <div id="uiLayer">
 <header>
-  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/28 00:40 更新</div>
+  <h1>📷 施工照片定位回傳</h1><div class="stamp" style="font-size:12px;opacity:.75">2026/12/28 00:47 更新</div>
   <span id="vendorLabel">廠商確認中…</span>
   <span id="pendingBadge"></span>
 </header>
