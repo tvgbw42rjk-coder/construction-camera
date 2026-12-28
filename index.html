@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 13:55 更新）</title>
+<title>施工照片定位回傳（2026/12/28 14:10 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -687,25 +687,40 @@ async function saveAllToAlbum(){
 els.saveAllBtn.addEventListener("click",saveAllToAlbum);
 
 // ===== 上傳 =====
-// A 底部膠囊進度：整批位元組進度（2 張並行加總），只浮層顯示不動鏡頭框
-const uploadProg={total:0,done:0,totalBytes:0,doneBytes:0,parts:new Map()};
+// A 底部膠囊進度：整批 session（開始時待上傳＋上傳中新拍），佇列清空才歸零。
+// 每張 PUT 占 90%，submit（含雲端同步）完成才補滿該張，避免卡 100%。
+const uploadProg={total:0,done:0,totalBytes:0,doneBytes:0,parts:new Map(),seen:new Set(),doneIds:new Set(),sizes:new Map()};
 function renderUploadProgress(){
   if(!uploadProg.total){els.uploadProgress.classList.remove("show");document.body.classList.remove("uploading");return;}
-  let loaded=uploadProg.doneBytes;
-  uploadProg.parts.forEach(v=>{loaded+=v;});
-  const pct=uploadProg.totalBytes?Math.min(100,Math.floor(loaded/uploadProg.totalBytes*100)):0;
+  let loaded=uploadProg.doneBytes,processing=false;
+  uploadProg.parts.forEach((v,id)=>{loaded+=v*0.9;if(v>=(uploadProg.sizes.get(id)||Infinity))processing=true;});
+  let pct=uploadProg.totalBytes?Math.floor(loaded/uploadProg.totalBytes*100):0;
+  pct=uploadProg.done>=uploadProg.total?100:Math.min(99,Math.max(0,pct));
   const cur=Math.min(uploadProg.total,uploadProg.done+1);
-  els.uploadProgressLabel.textContent="上傳中 "+cur+"/"+uploadProg.total+"張";
+  els.uploadProgressLabel.textContent=(processing?"處理中 ":"上傳中 ")+cur+"/"+uploadProg.total+"張";
   els.uploadProgressPct.textContent=pct+"%";
   els.uploadProgressFill.style.width=pct+"%";
   els.uploadProgress.classList.add("show");document.body.classList.add("uploading");
 }
-function startUploadProgress(records){
-  uploadProg.total=records.length;uploadProg.done=0;uploadProg.doneBytes=0;
-  uploadProg.totalBytes=records.reduce((a,r)=>a+((r.blob&&r.blob.size)||0),0);
-  uploadProg.parts.clear();renderUploadProgress();
+function addUploadSession(records){
+  (records||[]).forEach(r=>{if(uploadProg.seen.has(r.id))return;
+    uploadProg.seen.add(r.id);uploadProg.total++;
+    const size=(r.blob&&r.blob.size)||0;uploadProg.sizes.set(r.id,size);uploadProg.totalBytes+=size;});
+  renderUploadProgress();
 }
-function finishUploadProgress(){uploadProg.total=0;uploadProg.parts.clear();renderUploadProgress();}
+function startUploadProgress(records){addUploadSession(records);}
+function markUploadDone(rec){
+  uploadProg.parts.delete(rec.id);
+  if(!uploadProg.doneIds.has(rec.id)){uploadProg.doneIds.add(rec.id);uploadProg.done++;
+    uploadProg.doneBytes+=uploadProg.sizes.get(rec.id)||((rec.blob&&rec.blob.size)||0);}
+  renderUploadProgress();
+}
+async function finishUploadProgress(){
+  const remaining=await queueAll().catch(()=>[]);
+  if(!remaining.length){uploadProg.total=0;uploadProg.done=0;uploadProg.totalBytes=0;uploadProg.doneBytes=0;
+    uploadProg.parts.clear();uploadProg.seen.clear();uploadProg.doneIds.clear();uploadProg.sizes.clear();}
+  renderUploadProgress();
+}
 function xhrPut(url,blob,onProgress){
   return new Promise((resolve,reject)=>{
     const xhr=new XMLHttpRequest();xhr.open("PUT",url);
@@ -728,6 +743,7 @@ async function uploadRecord(rec){
   // 2) 原檔直傳私人 bucket
   const put=await xhrPut(up.signed_url,rec.blob,loaded=>{
     uploadProg.parts.set(rec.id,Math.min(loaded,rec.blob.size||loaded));renderUploadProgress();});
+  uploadProg.parts.set(rec.id,rec.blob.size||0);renderUploadProgress();
   if(!put.ok&&put.status!==409){ // 409=檔案已存在（上次傳到一半），繼續 submit
     const e=new Error("照片上傳失敗（"+put.status+"）");e.status=put.status;throw e;
   }
@@ -758,7 +774,7 @@ async function flushQueue(force,focusId){
     const failures=[];
     try{
       if(navigator.onLine===false){
-        const queued=await queueAll();
+        const queued=await queueAll();startUploadProgress(queued);
         const n=await refreshPending();
         if(n){
           const withErr=queued.find(r=>r.lastError);
@@ -767,22 +783,22 @@ async function flushQueue(force,focusId){
         }
         return outcome;
       }
-      let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1)
-        .filter(r=>force||!r.nextRetry||Date.now()>=r.nextRetry);
-      startUploadProgress(all);
+      const queuedAll=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
+      startUploadProgress(queuedAll);
+      let all=queuedAll.filter(r=>force||!r.nextRetry||Date.now()>=r.nextRetry);
       let idx=0,invalid=false;
       const worker=async()=>{
        while(idx<all.length&&!invalid){
         const rec=all[idx++];
         try{
           await uploadRecord(rec);
-          uploadProg.parts.delete(rec.id);uploadProg.done++;uploadProg.doneBytes+=(rec.blob&&rec.blob.size)||0;renderUploadProgress();
+          markUploadDone(rec);
           await queueDel(rec.id);
           if(rec.id===focusId)outcome="done";
           setResult("✅ 上傳完成 "+timeStr(new Date()),"ok");
         }catch(e){
-          uploadProg.parts.delete(rec.id);uploadProg.done++;uploadProg.doneBytes+=(rec.blob&&rec.blob.size)||0;renderUploadProgress();
-          if(e.duplicate||e.status===409){
+          uploadProg.parts.delete(rec.id);renderUploadProgress();
+          if(e.duplicate||e.status===409){markUploadDone(rec);
             await queueDel(rec.id);
             if(rec.id===focusId)outcome="duplicate";
             setResult("⚠️ 這張照片已上傳過，不重複上傳","wait");
@@ -825,7 +841,7 @@ async function flushQueue(force,focusId){
       }
       return outcome;
     }finally{
-      finishUploadProgress();
+      await finishUploadProgress();
       await refreshPending();
     }
   })();
@@ -863,6 +879,7 @@ async function enqueuePhoto(o){
     attempts:0,nextRetry:0,lastError:null
   };
   await queueAdd(rec);
+  if(uploadProg.total)addUploadSession([rec]);
   await refreshPending();
   return rec;
 }
@@ -1369,6 +1386,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
-<div id="versionStamp">2026/12/28 13:55 更新</div>
+<div id="versionStamp">2026/12/28 14:10 更新</div>
 </body>
 </html>
