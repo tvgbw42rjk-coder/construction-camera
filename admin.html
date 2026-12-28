@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14406b">
-<title>施工照片定位回傳管理（2026/12/28 01:15 更新）</title>
+<title>施工照片定位回傳管理（2026/12/28 13:55 更新）</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:#eef2f5;color:#1c2733}
@@ -32,7 +32,7 @@ button.danger{background:#fee2e2;color:#991b1b}
 </style>
 </head>
 <body>
-<header><h1>📷 施工照片定位回傳管理</h1><div style="font-size:12px;opacity:.75">2026/12/28 01:15 更新</div></header>
+<header><h1>📷 施工照片定位回傳管理</h1><div style="font-size:12px;opacity:.75">2026/12/28 13:55 更新</div></header>
 <main>
   <section class="card" id="loginCard">
     <div>機關管理員登入（與缺失改善管理同一帳號）</div>
@@ -192,7 +192,7 @@ async function load(){
     $("list").innerHTML=html||'<div class="card">這個條件下沒有照片。</div>';
     document.querySelectorAll("[data-delete]").forEach(btn=>{
       btn.addEventListener("click",async()=>{
-        if(!confirm("確定刪除這張照片？\n管理頁記錄和原檔會刪掉，不能復原。\n（已同步到 Google 雲端硬碟的副本不會跟著刪，要到雲端硬碟手動刪）"))return;
+        if(!confirm("確定刪除這張照片？\n管理頁記錄和原檔會刪掉，不能復原。\n（已同步到 Google 雲端硬碟的檔案也會一起刪）"))return;
         btn.disabled=true;btn.textContent="刪除中…";
         try{await adminApi("admin_delete",{id:btn.dataset.delete});load();}
         catch(e){btn.disabled=false;btn.textContent="刪除失敗，再試一次";}

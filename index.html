@@ -33,7 +33,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 01:15 更新）</title>
+<title>施工照片定位回傳（2026/12/28 13:55 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -84,6 +84,13 @@ footer>*{pointer-events:auto}
 #result{position:absolute;left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:92vw;margin:0;padding:4px 14px;border-radius:999px;background:rgba(11,21,32,.72);font-size:14px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #result:empty{display:none}
 #result.ok{color:#4ade80}#result.wait{color:#fbbf24}#result.err{color:#f87171}
+/* A 底部膠囊進度條：浮層在快門上方，不改鏡頭框/版面；上傳中才出現 */
+#uploadProgress{display:none;position:absolute;left:12px;right:12px;bottom:calc(122px + env(safe-area-inset-bottom));z-index:4;background:rgba(0,0,0,.65);border-radius:999px;padding:8px 14px;pointer-events:none}
+#uploadProgress.show{display:block}
+#uploadProgressText{display:flex;justify-content:space-between;font-size:13px;font-weight:700;line-height:1.4;margin-bottom:6px}
+#uploadProgressTrack{height:8px;background:#475569;border-radius:99px;overflow:hidden}
+#uploadProgressFill{height:100%;width:0%;background:#22c55e;border-radius:99px;transition:width .15s linear}
+body.uploading #result{bottom:calc(176px + env(safe-area-inset-bottom))}
 #shutter{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:96px;height:96px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
 #shutter:active:not(:disabled){transform:translateX(-50%) scale(.96)}
@@ -133,6 +140,7 @@ body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,
 <div id="gpsLock" hidden>定位中…</div>
 <footer>
   <div id="result" aria-live="polite"></div>
+  <div id="uploadProgress" aria-live="polite"><div id="uploadProgressText"><span id="uploadProgressLabel">上傳中</span><span id="uploadProgressPct">0%</span></div><div id="uploadProgressTrack"><div id="uploadProgressFill"></div></div></div>
   <button type="button" id="saveAllBtn">相片存到手機</button>
   <button type="button" id="shutter" disabled>拍照</button>
   <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
@@ -170,7 +178,7 @@ const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
   installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),openAppBtn:$("openAppBtn"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
-  result:$("result"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
+  result:$("result"),uploadProgress:$("uploadProgress"),uploadProgressLabel:$("uploadProgressLabel"),uploadProgressPct:$("uploadProgressPct"),uploadProgressFill:$("uploadProgressFill"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
 gpsLock:$("gpsLock"),gate:$("browserGate"),gateTitle:$("gateTitle"),
   gateText:$("gateText"),gateOpen:$("gateOpenBtn"),gateCopy:$("gateCopyBtn"),gateMsg:$("gateMsg")};
 
@@ -679,6 +687,37 @@ async function saveAllToAlbum(){
 els.saveAllBtn.addEventListener("click",saveAllToAlbum);
 
 // ===== 上傳 =====
+// A 底部膠囊進度：整批位元組進度（2 張並行加總），只浮層顯示不動鏡頭框
+const uploadProg={total:0,done:0,totalBytes:0,doneBytes:0,parts:new Map()};
+function renderUploadProgress(){
+  if(!uploadProg.total){els.uploadProgress.classList.remove("show");document.body.classList.remove("uploading");return;}
+  let loaded=uploadProg.doneBytes;
+  uploadProg.parts.forEach(v=>{loaded+=v;});
+  const pct=uploadProg.totalBytes?Math.min(100,Math.floor(loaded/uploadProg.totalBytes*100)):0;
+  const cur=Math.min(uploadProg.total,uploadProg.done+1);
+  els.uploadProgressLabel.textContent="上傳中 "+cur+"/"+uploadProg.total+"張";
+  els.uploadProgressPct.textContent=pct+"%";
+  els.uploadProgressFill.style.width=pct+"%";
+  els.uploadProgress.classList.add("show");document.body.classList.add("uploading");
+}
+function startUploadProgress(records){
+  uploadProg.total=records.length;uploadProg.done=0;uploadProg.doneBytes=0;
+  uploadProg.totalBytes=records.reduce((a,r)=>a+((r.blob&&r.blob.size)||0),0);
+  uploadProg.parts.clear();renderUploadProgress();
+}
+function finishUploadProgress(){uploadProg.total=0;uploadProg.parts.clear();renderUploadProgress();}
+function xhrPut(url,blob,onProgress){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();xhr.open("PUT",url);
+    xhr.setRequestHeader("Content-Type",blob.type||"image/jpeg");
+    xhr.setRequestHeader("x-upsert","false");
+    if(xhr.upload)xhr.upload.onprogress=e=>{if(onProgress)onProgress(e.loaded||0);};
+    xhr.onload=()=>resolve({ok:xhr.status>=200&&xhr.status<300,status:xhr.status});
+    xhr.onerror=()=>reject(new Error("照片上傳失敗（網路）"));
+    xhr.onabort=()=>reject(new Error("照片上傳失敗（中斷）"));
+    xhr.send(blob);
+  });
+}
 async function uploadRecord(rec){
   // 雜湊與縮圖延到背景上傳時才算，不擋拍照當下。
   if(!rec.hash)rec.hash=await sha256Hex(rec.blob);
@@ -687,8 +726,8 @@ async function uploadRecord(rec){
   // 1) 向後端換 signed upload URL（後端先驗 token＋重複 hash）
   const up=await api("upload_url",{hash:rec.hash,captured_at:rec.capturedAt,ext:rec.ext||"jpg"});
   // 2) 原檔直傳私人 bucket
-  const put=await fetch(up.signed_url,{method:"PUT",
-    headers:{"Content-Type":rec.blob.type||"image/jpeg","x-upsert":"false"},body:rec.blob});
+  const put=await xhrPut(up.signed_url,rec.blob,loaded=>{
+    uploadProg.parts.set(rec.id,Math.min(loaded,rec.blob.size||loaded));renderUploadProgress();});
   if(!put.ok&&put.status!==409){ // 409=檔案已存在（上次傳到一半），繼續 submit
     const e=new Error("照片上傳失敗（"+put.status+"）");e.status=put.status;throw e;
   }
@@ -730,16 +769,19 @@ async function flushQueue(force,focusId){
       }
       let all=(await queueAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1)
         .filter(r=>force||!r.nextRetry||Date.now()>=r.nextRetry);
+      startUploadProgress(all);
       let idx=0,invalid=false;
       const worker=async()=>{
        while(idx<all.length&&!invalid){
         const rec=all[idx++];
         try{
           await uploadRecord(rec);
+          uploadProg.parts.delete(rec.id);uploadProg.done++;uploadProg.doneBytes+=(rec.blob&&rec.blob.size)||0;renderUploadProgress();
           await queueDel(rec.id);
           if(rec.id===focusId)outcome="done";
           setResult("✅ 上傳完成 "+timeStr(new Date()),"ok");
         }catch(e){
+          uploadProg.parts.delete(rec.id);uploadProg.done++;uploadProg.doneBytes+=(rec.blob&&rec.blob.size)||0;renderUploadProgress();
           if(e.duplicate||e.status===409){
             await queueDel(rec.id);
             if(rec.id===focusId)outcome="duplicate";
@@ -783,6 +825,7 @@ async function flushQueue(force,focusId){
       }
       return outcome;
     }finally{
+      finishUploadProgress();
       await refreshPending();
     }
   })();
@@ -1326,6 +1369,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
-<div id="versionStamp">2026/12/28 01:15 更新</div>
+<div id="versionStamp">2026/12/28 13:55 更新</div>
 </body>
 </html>
