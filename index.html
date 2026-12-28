@@ -41,7 +41,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 14:43 更新）</title>
+<title>施工照片定位回傳（2026/12/28 15:25 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -1259,7 +1259,7 @@ function renderInstallSteps(showAndroidFallback){
     document.getElementById("installGuideTitle").innerHTML="先把施工拍照<br>App 裝到桌面";
     document.getElementById("installGuideSub").innerHTML="安卓用 App 拍照，照片自動進相簿。<br>照下面步驟裝一次就好。";
     els.installBtn.textContent="📲 下載施工拍照 App";
-    els.openAppBtn.href="constructioncamera://setup?v="+encodeURIComponent(vendorToken);
+    els.openAppBtn.href="intent://setup?v="+encodeURIComponent(vendorToken)+"#Intent;scheme=constructioncamera;package=tw.constructioncamera.app;S.browser_fallback_url="+encodeURIComponent(location.origin+location.pathname.replace(/[^/]*$/,"")+"construction-camera.apk")+";end";
     const steps=["按上面橘色按鈕下載","下載完按「開啟」或點下載檔案","按「安裝」（跳出允許就按允許）","裝好回來這頁，按綠色「開啟 App」","開啟後直接拍照，不用填資料"];
     els.installHint.innerHTML="<ol>"+steps.map(t=>"<li>"+t+"</li>").join("")+"</ol>";
     els.installHint.hidden=false;return;
@@ -1410,6 +1410,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
-<div id="versionStamp">2026/12/28 14:43 更新</div>
+<div id="versionStamp">2026/12/28 15:25 更新</div>
 </body>
 </html>
