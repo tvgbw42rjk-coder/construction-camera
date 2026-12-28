@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14406b">
 <link rel="manifest" href="manifest.webmanifest">
+
+<div id="savePrompt" hidden role="dialog" aria-modal="true">
+  <button type="button" id="savePromptClose" aria-label="關閉">×</button>
+  <div id="savePromptTitle">下一步請按 ⬇️『儲存 0 個影像』</div>
+  <div id="savePromptIcon" aria-hidden="true"><svg width="92" height="92" viewBox="0 0 100 100"><rect x="18" y="34" width="64" height="52" rx="6" fill="none" stroke="#111827" stroke-width="7"/><path d="M50 12v46M34 44l16 16 16-16" fill="none" stroke="#111827" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div id="savePromptSub">沒看到的話，把選單往上滑</div>
+  <button type="button" id="savePromptGo">知道了，開始存</button>
+</div>
 <script>
 // 廠商身分 manifest：有廠商 token 時，manifest 改由 camera-api 產生，
 // start_url 帶 ?v=token，安裝的桌面圖示本身就帶身分，點開直接拍照。
@@ -33,7 +41,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 14:28 更新）</title>
+<title>施工照片定位回傳（2026/12/28 14:43 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -128,6 +136,14 @@ body.hold-right #shutter{transform:translateX(-50%) rotate(-90deg)!important}
 #gateCopyBtn{width:100%;max-width:420px;padding:16px;border:2px solid #f59e0b;border-radius:14px;background:transparent;color:#fbbf24;font-size:21px;font-weight:800;cursor:pointer}
 #gateMsg{font-size:17px;font-weight:700;color:#4ade80;min-height:24px}
 body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,body.gated #stage,body.gated footer{display:none}
+
+#savePrompt{position:fixed;inset:0;z-index:9998;background:rgba(5,12,20,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:calc(40px + env(safe-area-inset-top)) 28px calc(40px + env(safe-area-inset-bottom));text-align:center;color:#fff}
+#savePrompt[hidden]{display:none}
+#savePromptClose{position:absolute;top:calc(14px + env(safe-area-inset-top));right:18px;width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:transparent;color:#fff;font-size:28px;font-weight:800;cursor:pointer}
+#savePromptTitle{font-size:34px;font-weight:900;line-height:1.45}
+#savePromptIcon{width:150px;height:150px;border:7px solid #ef4444;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff}
+#savePromptSub{font-size:19px;color:#dbeafe}
+#savePromptGo{width:100%;max-width:430px;padding:22px;border:0;border-radius:16px;background:#f59e0b;color:#1c2733;font-size:27px;font-weight:900;cursor:pointer}
 </style>
 </head>
 <body>
@@ -179,7 +195,7 @@ const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
   installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),openAppBtn:$("openAppBtn"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
   result:$("result"),uploadProgress:$("uploadProgress"),uploadProgressLabel:$("uploadProgressLabel"),uploadProgressPct:$("uploadProgressPct"),uploadProgressFill:$("uploadProgressFill"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
-gpsLock:$("gpsLock"),gate:$("browserGate"),gateTitle:$("gateTitle"),
+savePrompt:$("savePrompt"),savePromptTitle:$("savePromptTitle"),savePromptGo:$("savePromptGo"),savePromptClose:$("savePromptClose"),gpsLock:$("gpsLock"),gate:$("browserGate"),gateTitle:$("gateTitle"),
   gateText:$("gateText"),gateOpen:$("gateOpenBtn"),gateCopy:$("gateCopyBtn"),gateMsg:$("gateMsg")};
 
 // ===== 廠商身分（連結 token；桌面圖示 start_url 帶 token）=====
@@ -657,7 +673,7 @@ async function refreshSavePending(){
     return all.length;
   }catch(e){return 0;}
 }
-let savingAlbum=false;
+let savingAlbum=false,pendingSaveFiles=null,pendingSaveRecords=null;
 async function saveAllToAlbum(){
   if(savingAlbum)return;
   const all=(await albumAll()).sort((a,b)=>a.capturedAt<b.capturedAt?-1:1);
@@ -669,21 +685,29 @@ async function saveAllToAlbum(){
     setResult("⚠️ 這支手機不支援一次存相簿，請聯絡機關","wait");
     return;
   }
-  savingAlbum=true;els.saveAllBtn.disabled=true;
-  try{
-    await navigator.share({files}); // 分享選單按「儲存影像」一次存全部
-    for(const r of all)await albumDel(r.id); // 分享完成才清除待存
+  pendingSaveFiles=files;pendingSaveRecords=all;
+  els.savePromptTitle.textContent="下一步請按 ⬇️『儲存 "+all.length+" 個影像』";
+  els.savePrompt.hidden=false;
+}
+function closeSavePrompt(){els.savePrompt.hidden=true;pendingSaveFiles=null;pendingSaveRecords=null;}
+els.savePromptClose.addEventListener("click",closeSavePrompt);
+els.savePromptGo.addEventListener("click",()=>{
+  if(savingAlbum||!pendingSaveFiles)return;
+  const files=pendingSaveFiles,all=pendingSaveRecords;
+  const sharePromise=navigator.share({files}); // 點擊當下直接呼叫，前面不 await
+  els.savePrompt.hidden=true;savingAlbum=true;els.saveAllBtn.disabled=true;
+  sharePromise.then(async()=>{
+    for(const r of all)await albumDel(r.id);
     setResult("✅ 已存到相簿，可 LINE 回辦公室","ok");
-  }catch(e){
-    // 取消分享：照片保留，待存張數不變，可再按一次。
-    if(e&&e.name==="AbortError")setResult("",""); // 取消存相簿不提醒，按鈕保留可再按
+  }).catch(e=>{
+    if(e&&e.name==="AbortError")setResult("","");
     else setResult("❌ 存相簿失敗，照片還在，請再按一次","err");
-  }finally{
-    savingAlbum=false;els.saveAllBtn.disabled=false;
+  }).finally(async()=>{
+    savingAlbum=false;els.saveAllBtn.disabled=false;pendingSaveFiles=null;pendingSaveRecords=null;
     await refreshSavePending();
     await ensureCameraAlive("after-save-share");
-  }
-}
+  });
+});
 els.saveAllBtn.addEventListener("click",saveAllToAlbum);
 
 // ===== 上傳 =====
@@ -1386,6 +1410,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
-<div id="versionStamp">2026/12/28 14:28 更新</div>
+<div id="versionStamp">2026/12/28 14:43 更新</div>
 </body>
 </html>
