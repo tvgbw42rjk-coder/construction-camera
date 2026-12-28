@@ -130,6 +130,39 @@ function base64Encode(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+function driveFilename(row: Record<string, unknown>): string {
+  const captured = new Date(row.captured_at as string);
+  const ext = String(row.storage_path).split(".").pop() || "jpg";
+  return taiwanTime(captured) + "_" +
+    sanitizeFilenamePart(String(row.photographer_name ?? "")) + "_" +
+    String(row.hash).slice(0, 8) + "." + ext;
+}
+
+// 呼叫 Drive 接收端（delete / exists）。未設定回 null；失敗丟錯，呼叫端決定不刪。
+async function driveReceiver(payload: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+  const url = Deno.env.get("DRIVE_RECEIVER_URL");
+  const secret = Deno.env.get("DRIVE_RECEIVER_SECRET");
+  if (!url || !secret) return null;
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret, ...payload }),
+    redirect: "follow",
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.ok) throw new Error(d.error || ("Drive 接收端回應 " + r.status));
+  return d;
+}
+
+function driveItem(row: Record<string, unknown>): Record<string, unknown> {
+  return {
+    fileId: row.drive_file_id ?? null,
+    category: row.category,
+    date: row.capture_date,
+    filename: driveFilename(row),
+  };
+}
+
 // 把原檔同步到 Google Drive（Apps Script 接收端）。失敗只記錄狀態，不擋上傳。
 async function syncToDrive(sb: Sb, row: Record<string, unknown>): Promise<string> {
   const url = Deno.env.get("DRIVE_RECEIVER_URL");
@@ -144,11 +177,8 @@ async function syncToDrive(sb: Sb, row: Record<string, unknown>): Promise<string
       .download(row.storage_path as string);
     if (error || !file) throw new Error(error?.message ?? "原檔讀取失敗");
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const captured = new Date(row.captured_at as string);
     const ext = String(row.storage_path).split(".").pop() || "jpg";
-    const filename = taiwanTime(captured) + "_" +
-      sanitizeFilenamePart(String(row.photographer_name ?? "")) + "_" +
-      String(row.hash).slice(0, 8) + "." + ext;
+    const filename = driveFilename(row);
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -314,6 +344,16 @@ async function handleRequest(
         return json({ error: "server: " + rowErr.message }, 500);
       }
       if (!row) return json({ error: "找不到這張照片" }, 404);
+      // 雙向同步：已同步的先刪 Drive 檔案，失敗就整筆不刪、可重試。
+      if (row.drive_status === "synced" || row.drive_file_id) {
+        try {
+          const d = await driveReceiver({ action: "delete", ...driveItem(row) });
+          if (!d) return json({ error: "Google Drive 接收端尚未設定，無法同步刪除" }, 409);
+        } catch (e) {
+          logServerError(action, e);
+          return json({ error: "刪除雲端檔案失敗，請稍後再試" }, 502);
+        }
+      }
       const paths = [row.storage_path, row.thumb_path].filter(Boolean);
       if (paths.length) {
         const { error: rmErr } = await sb.storage.from(BUCKET).remove(paths);
@@ -328,8 +368,7 @@ async function handleRequest(
         logServerError(action, delErr.message);
         return json({ error: "刪除記錄失敗：" + delErr.message }, 500);
       }
-      // 注意：已同步到 Google Drive 的副本不會跟著刪，需到 Drive 手動刪。
-      return json({ ok: true, drive_file_kept: row.drive_status === "synced" });
+      return json({ ok: true, drive_deleted: row.drive_status === "synced" });
     }
 
     // admin_list：依廠商／日期篩選（分類只有這兩層）
@@ -356,7 +395,35 @@ async function handleRequest(
       logServerError(action, error.message);
       return json({ error: error.message }, 500);
     }
-    const paths = [...new Set((rows ?? []).flatMap((r) =>
+    // 雙向同步：已同步但 Drive 檔案已被手動刪除的，清掉記錄與原檔。
+    // 接收端連不上時不刪任何東西；未同步／失敗的保留。
+    let liveRows = rows ?? [];
+    let reconciledDeleted = 0;
+    const syncedRows = liveRows.filter((r) => r.drive_status === "synced");
+    if (syncedRows.length) {
+      try {
+        const d = await driveReceiver({
+          action: "exists",
+          items: syncedRows.map((r) => driveItem(r)),
+        });
+        if (d && Array.isArray(d.exists)) {
+          const missing = syncedRows.filter((_, i) => d.exists[i] === false);
+          for (const r of missing) {
+            const ps = [r.storage_path, r.thumb_path].filter(Boolean);
+            if (ps.length) await sb.storage.from(BUCKET).remove(ps);
+            await sb.from("construction_photos").delete().eq("id", r.id);
+          }
+          if (missing.length) {
+            const gone = new Set(missing.map((r) => r.id));
+            liveRows = liveRows.filter((r) => !gone.has(r.id));
+            reconciledDeleted = missing.length;
+          }
+        }
+      } catch (e) {
+        logServerError(action, e);
+      }
+    }
+    const paths = [...new Set(liveRows.flatMap((r) =>
       [r.thumb_path, r.storage_path].filter(Boolean)))];
     const urls: Record<string, string> = {};
     if (paths.length) {
@@ -366,7 +433,7 @@ async function handleRequest(
         if (s.signedUrl) urls[paths[i]] = s.signedUrl;
       });
     }
-    const photos = (rows ?? []).map((r) => ({
+    const photos = liveRows.map((r) => ({
       id: r.id, category: r.category, captured_at: r.captured_at,
       capture_date: r.capture_date, received_at: r.received_at,
       lat: r.lat, lng: r.lng, accuracy_m: r.accuracy_m,
@@ -376,7 +443,7 @@ async function handleRequest(
       thumb_url: r.thumb_path ? (urls[r.thumb_path] ?? null) : null,
       original_url: urls[r.storage_path] ?? null,
     }));
-    return json({ photos });
+    return json({ photos, reconciled_deleted: reconciledDeleted });
   }
 
   // ===== 工班端（廠商 token）=====
