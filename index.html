@@ -41,7 +41,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="施工拍照">
-<title>施工照片定位回傳（2026/12/28 15:40 更新）</title>
+<title>施工照片定位回傳（2026/12/29 14:48 更新）</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
@@ -102,6 +102,13 @@ body.uploading #result{bottom:calc(176px + env(safe-area-inset-bottom))}
 #shutter{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:96px;height:96px;border-radius:50%;border:6px solid #fff;background:#e11d48;color:#fff;font-size:22px;font-weight:800;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 #shutter:disabled{background:#475569;border-color:#94a3b8;color:#cbd5e1}
 #shutter:active:not(:disabled){transform:translateX(-50%) scale(.96)}
+#zoomBar{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(132px + env(safe-area-inset-bottom));z-index:4;display:none;flex-direction:column;gap:6px;padding:6px;border-radius:999px;background:rgba(11,21,32,.72)}
+#zoomBar.show{display:flex}
+#zoomBar button{width:52px;height:40px;border:0;border-radius:999px;background:transparent;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+#zoomBar button.active{background:#fff;color:#111827}
+#zoomBar button:disabled{opacity:.45}
+#torchBtn{position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(86px + env(safe-area-inset-top));z-index:4;display:none;width:52px;height:52px;border:0;border-radius:50%;background:rgba(11,21,32,.72);color:#fff;font-size:24px;cursor:pointer}
+#torchBtn.show{display:block}#torchBtn.on{background:#facc15}
 .hint{display:none}
 #saveAllBtn{display:none;position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:max-content;max-width:132px;white-space:nowrap;margin:0;padding:8px;border:0;border-radius:999px;background:#f59e0b;color:#1c2733;font-size:15px;font-weight:800;line-height:1.3;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #saveAllBtn.show{display:block}
@@ -158,6 +165,8 @@ body.gated #uiLayer,body.gated header,body.gated #gpsBar,body.gated #installBar,
   <div id="result" aria-live="polite"></div>
   <div id="uploadProgress" aria-live="polite"><div id="uploadProgressText"><span id="uploadProgressLabel">上傳中</span><span id="uploadProgressPct">0%</span></div><div id="uploadProgressTrack"><div id="uploadProgressFill"></div></div></div>
   <button type="button" id="saveAllBtn">相片存到手機<br><span style="font-size:12px">0 張，按完選儲存影像</span></button>
+  <div id="zoomBar" aria-label="變焦"><button type="button" id="zoom05" data-zoom="0.5" hidden>0.5x</button><button type="button" id="zoom1" data-zoom="1" class="active">1x</button><button type="button" id="zoom2" data-zoom="2">2x</button></div>
+  <button type="button" id="torchBtn" aria-label="手電筒">🔦</button>
   <button type="button" id="shutter" disabled>拍照</button>
   <div class="hint" id="footHint">拍完自動上傳，不用做其他事</div>
 </footer>
@@ -194,7 +203,7 @@ const $=id=>document.getElementById(id);
 const els={vendor:$("vendorLabel"),pending:$("pendingBadge"),gps:$("gpsBar"),
   installBar:$("installBar"),installHint:$("installHint"),installBtn:$("installBtn"),openAppBtn:$("openAppBtn"),video:$("cam"),stageMsg:$("stageMsg"),
   stageTitle:$("stageTitle"),stageText:$("stageText"),stageBtn:$("stageBtn"),
-  result:$("result"),uploadProgress:$("uploadProgress"),uploadProgressLabel:$("uploadProgressLabel"),uploadProgressPct:$("uploadProgressPct"),uploadProgressFill:$("uploadProgressFill"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
+  result:$("result"),zoomBar:$("zoomBar"),zoom05:$("zoom05"),zoom1:$("zoom1"),zoom2:$("zoom2"),torchBtn:$("torchBtn"),uploadProgress:$("uploadProgress"),uploadProgressLabel:$("uploadProgressLabel"),uploadProgressPct:$("uploadProgressPct"),uploadProgressFill:$("uploadProgressFill"),shutter:$("shutter"),saveAllBtn:$("saveAllBtn"),footHint:$("footHint"),
 savePrompt:$("savePrompt"),savePromptTitle:$("savePromptTitle"),savePromptGo:$("savePromptGo"),savePromptClose:$("savePromptClose"),gpsLock:$("gpsLock"),gate:$("browserGate"),gateTitle:$("gateTitle"),
   gateText:$("gateText"),gateOpen:$("gateOpenBtn"),gateCopy:$("gateCopyBtn"),gateMsg:$("gateMsg")};
 
@@ -425,6 +434,77 @@ let cameraRestartTimer=null;
 let cameraMuteTimer=null;
 let cameraMutedSince=0;
 let cameraStartedOnce=false;
+let zoomMode=1,ultraWideDeviceId="",torchSupported=false,torchOn=false,zoomSwitching=false;
+function renderZoomBar(){
+  els.zoomBar.classList.toggle("show",cameraReady||zoomSwitching);
+  els.zoom05.hidden=!ultraWideDeviceId;
+  [[els.zoom05,0.5],[els.zoom1,1],[els.zoom2,2]].forEach(([b,m])=>{
+    b.classList.toggle("active",zoomMode===m);b.disabled=zoomSwitching;});
+}
+async function detectUltraWide(){
+  ultraWideDeviceId="";
+  try{
+    const devices=await navigator.mediaDevices.enumerateDevices();
+    const uw=(devices||[]).find(d=>d&&d.kind==="videoinput"&&String(d.label||"").includes("Back Ultra Wide Camera"));
+    if(uw&&uw.deviceId)ultraWideDeviceId=uw.deviceId;
+  }catch(e){}
+  renderZoomBar();
+  return ultraWideDeviceId;
+}
+function refreshTorchSupport(){
+  torchOn=false;
+  const track=cameraTracks[0];
+  try{
+    const caps=track&&track.getCapabilities?track.getCapabilities():null;
+    torchSupported=!!(caps&&caps.torch);
+  }catch(e){torchSupported=false;}
+  els.torchBtn.classList.toggle("show",torchSupported&&cameraReady);
+  els.torchBtn.classList.remove("on");
+}
+async function applyZoomConstraint(mode){
+  const track=cameraTracks[0];
+  if(!track||!track.applyConstraints)return mode===1;
+  let caps=null;
+  try{caps=track.getCapabilities?track.getCapabilities():null;}catch(e){}
+  if(mode===2&&(!caps||!caps.zoom||Number(caps.zoom.max)<2))return false;
+  if(mode!==2&&(!caps||!caps.zoom))return true; // 1x/0.5x 不需 zoom 約束
+  try{await track.applyConstraints({advanced:[{zoom:mode===2?2:1}]});return true;}
+  catch(e){return mode!==2;}
+}
+async function openZoomStream(mode){
+  const stream=await acquireCameraStream(mode);
+  attachCameraStream(stream);
+  await playCameraVideo();
+  if(!(await applyZoomConstraint(mode))){
+    stopCameraStream(stream);
+    throw new Error("zoom unsupported");
+  }
+  zoomMode=mode;cameraStartedOnce=true;cameraReady=true;
+  hideStage();fitPreview();renderZoomBar();refreshTorchSupport();updateShutter();
+}
+async function switchZoom(mode){
+  if(zoomSwitching||mode===zoomMode)return;
+  if(mode===0.5&&!ultraWideDeviceId)return;
+  zoomSwitching=true;cameraReady=false;updateShutter();renderZoomBar();
+  const old=cameraStream;cameraStream=null;cameraTracks=[];
+  if(els.video.srcObject)els.video.srcObject=null;
+  stopCameraStream(old); // 切換前先停掉舊串流（iOS 同時只能開一顆鏡頭）
+  try{
+    await openZoomStream(mode);
+  }catch(e){
+    try{await openZoomStream(1);} // 切換失敗自動回到 1x
+    catch(e2){cameraReady=false;showStage("相機打不開","鏡頭切換失敗，請按下面按鈕重試。","重新開啟相機");}
+  }finally{zoomSwitching=false;renderZoomBar();refreshTorchSupport();updateShutter();}
+}
+[els.zoom05,els.zoom1,els.zoom2].forEach(b=>b.addEventListener("click",()=>switchZoom(Number(b.dataset.zoom))));
+els.torchBtn.addEventListener("click",async()=>{
+  const track=cameraTracks[0];
+  if(!torchSupported||!track||!track.applyConstraints)return;
+  try{
+    await track.applyConstraints({advanced:[{torch:!torchOn}]});
+    torchOn=!torchOn;els.torchBtn.classList.toggle("on",torchOn);
+  }catch(e){refreshTorchSupport();}
+});
 const CAMERA_TRIES=[
   {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:4032},height:{ideal:3024}},audio:false},
   {video:{facingMode:{ideal:"environment"},aspectRatio:{ideal:4/3},width:{ideal:1920},height:{ideal:1440}},audio:false},
@@ -479,9 +559,14 @@ function attachCameraStream(stream){
   els.video.srcObject=stream;
   if(oldStream&&oldStream!==stream)stopCameraStream(oldStream);
 }
-async function acquireCameraStream(){
+async function acquireCameraStream(mode){
+  const tries=(mode===0.5&&ultraWideDeviceId)?[
+    {video:{deviceId:{exact:ultraWideDeviceId},aspectRatio:{ideal:4/3},width:{ideal:4032},height:{ideal:3024}},audio:false},
+    {video:{deviceId:{exact:ultraWideDeviceId},aspectRatio:{ideal:4/3}},audio:false},
+    {video:{deviceId:{exact:ultraWideDeviceId}},audio:false}
+  ]:CAMERA_TRIES;
   let lastErr=null;
-  for(const c of CAMERA_TRIES){
+  for(const c of tries){
     try{return await navigator.mediaDevices.getUserMedia(c);}
     catch(e){
       lastErr=e;
@@ -519,13 +604,9 @@ async function restartCamera(reason){
     for(let attempt=0;attempt<delays.length;attempt++){
       if(delays[attempt])await new Promise(r=>setTimeout(r,delays[attempt]));
       try{
-        const stream=await acquireCameraStream();
-        attachCameraStream(stream);
-        await playCameraVideo();
-        cameraStartedOnce=true;
-        cameraReady=true;
-        hideStage();
-        updateShutter();
+        try{await openZoomStream(zoomMode);}
+        catch(e){if(zoomMode===1)throw e;await openZoomStream(1);}
+        await detectUltraWide();refreshTorchSupport();
         return true;
       }catch(e){
         lastErr=e;
@@ -617,6 +698,8 @@ async function startCamera(){
   cameraStartedOnce=true;
   cameraReady=true;
   hideStage();
+  await detectUltraWide(); // 授權後 label 才有值，有超廣角才顯示 0.5x
+  renderZoomBar();refreshTorchSupport();
   updateShutter();
 }
 els.stageBtn.addEventListener("click",()=>startCamera());
@@ -1402,7 +1485,7 @@ if("serviceWorker" in navigator){
 // 測試掛勾（不影響工班操作）
 window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePending,
   shoot,saveAllToAlbum,parseExif,addExifToJpeg,parseStoredImageSize,
-  ensureCameraAlive,restartCamera,
+  ensureCameraAlive,restartCamera,switchZoom,detectUltraWide,refreshTorchSupport,get zoomMode(){return zoomMode;},get ultraWideDeviceId(){return ultraWideDeviceId;},get torchSupported(){return torchSupported;},
   displayDimensions,platform:PLATFORM,browserGate:BROWSER_GATE,gateTargetUrl,get gateRedirectAttempted(){return gateRedirectAttempted;},
   get photographer(){return photographer;},
   get tokenInvalid(){return tokenInvalid;},
@@ -1410,6 +1493,6 @@ window.__cameraApp={flushQueue,queueAll,albumAll,refreshPending,refreshSavePendi
   get gpsAccuracyLimit(){return gpsAccuracyLimit;},gpsAccuracyOk,
   get installGuideActive(){return installGuideActive;}};
 </script>
-<div id="versionStamp">2026/12/28 15:40 更新</div>
+<div id="versionStamp">2026/12/29 14:48 更新</div>
 </body>
 </html>
